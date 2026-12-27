@@ -7,18 +7,20 @@
   "contract_version": "v1.0",
   "tier": "STANDARD_TRACK",
   "tier_reason": "不符合 spec-tiering-v1 轻量道全部三条准入条件：预计工作量远超半天，涉及 IdtConfig / IR / ObservePage / Healer 接口与 Schema 契约变更，且触碰核心引擎编译、观测与自愈模块。",
-  "state": "READY_FOR_TEST",
+  "state": "READY_FOR_REVIEW",
   "branch": "heycqing/idt-engine-issue1-spec",
   "code_revision": "ed2001e5464e4f55fe0eaae0a70f8d2673afb43a",
   "rework_round": 1,
   "environment": {
-    "os": "darwin (macOS arm64)",
-    "node_runtime": "tsx / Node.js",
-    "package_manager": "pnpm",
+    "os": "Darwin 24.6.0 x86_64 (macOS)",
+    "node_runtime": "Node v22.17.0",
+    "package_manager": "pnpm 11.1.2",
     "codegraph_indexed": false,
-    "playwright_browsers_installed": false
+    "playwright_browsers_installed": true,
+    "playwright_version": "1.64.0",
+    "chromium_version": "156.0.8078.4"
   },
-  "current_owner": "跨端测试Bot",
+  "current_owner": "证据审查Bot",
   "file_ownership": {
     "gate2_owner": "CqingCodeBot",
     "gate2_modified_files": [
@@ -162,9 +164,9 @@
       "verification_state": {
         "unit_test_status": "NOT_REQUIRED",
         "visual_status": "NOT_REQUIRED",
-        "e2e_regression_status": "PENDING"
+        "e2e_regression_status": "PASSED"
       },
-      "status": "PENDING_E2E_REGRESSION"
+      "status": "PASSED"
     },
     {
       "id": "AC-6",
@@ -178,9 +180,9 @@
       "verification_state": {
         "unit_test_status": "NOT_REQUIRED",
         "visual_status": "NOT_REQUIRED",
-        "e2e_regression_status": "PENDING"
+        "e2e_regression_status": "PASSED"
       },
-      "status": "PENDING_E2E_REGRESSION"
+      "status": "PASSED"
     }
   ],
   "unresolved_gaps": [
@@ -191,7 +193,10 @@
       "declared_by": "CqingCodeBot",
       "reason": "当前无浏览器环境（Chromium headless shell 未安装）且 observation-main-flow.test.ts 与 run-browser-tests.ts 需在 Gate 3 前置由独立浏览器环境执行端到端验证",
       "assignee": "bot:跨端测试Bot",
-      "resolved": false
+      "resolved": true,
+      "resolved_at": "2026-12-27T14:39:00+08:00",
+      "resolved_by": "bot:跨端测试Bot",
+      "evidence_ref": "docs/plan/idt-engine-issue-1/evidence/gate3-precheck-r2/report.md"
     },
     {
       "id": "GAP-2",
@@ -200,7 +205,10 @@
       "declared_by": "CqingCodeBot",
       "reason": "需在 Gate 3 前置核验既有确定性夹具及受本次 Diff 影响的 CLI/浏览器端到端回归集",
       "assignee": "bot:跨端测试Bot",
-      "resolved": false
+      "resolved": true,
+      "resolved_at": "2026-12-27T14:39:00+08:00",
+      "resolved_by": "bot:跨端测试Bot",
+      "evidence_ref": "docs/plan/idt-engine-issue-1/evidence/gate3-precheck-r2/report.md"
     }
   ],
   "evidence": [
@@ -274,19 +282,61 @@
     {
       "gate": "Gate 3",
       "type": "FLOW_REGRESSION",
-      "status": "PENDING",
+      "status": "PASSED",
+      "rework_round": 2,
       "visual_command": null,
-      "regression_command": "pnpm test:browser && pnpm test:idt",
-      "commit": null,
-      "summary": "",
+      "regression_command": "pnpm test:idt && pnpm test:browser",
+      "commands": [
+        {
+          "command": "git diff 309e56529d2e19ec3b857704d17418e75deeb977..HEAD -- tests/unit/core/fixtures/ src/idt/core/pathfinder.ts PHASE*-TASK.md",
+          "exit_code": 0,
+          "summary": "空输出（禁改区零修改）"
+        },
+        {
+          "command": "node ~/.orca/bots/_shared/check-verification-domain.mjs 309e56529d2e19ec3b857704d17418e75deeb977",
+          "exit_code": 0,
+          "summary": "VISUAL_LAYOUT: 0, PASSED"
+        },
+        {
+          "command": "pnpm exec tsc --noEmit",
+          "exit_code": 0,
+          "summary": "0 errors"
+        },
+        {
+          "command": "pnpm test:browser",
+          "exit_code": 0,
+          "summary": "2 suites / 7 tests: 7 pass, 0 fail (dom-observe.test.ts 6/6, observation-main-flow.test.ts 1/1)"
+        },
+        {
+          "command": "pnpm test:idt && pnpm test:browser",
+          "exit_code": 0,
+          "summary": "pnpm test:idt 58 suites / 561 tests 全通过 + pnpm test:browser 2 suites / 7 tests 全通过"
+        }
+      ],
+      "commit": "ed2001e5464e4f55fe0eaae0a70f8d2673afb43a",
+      "summary": "Gate 3 前置第 2 轮独立复测全部通过（commit ed2001e5464e4f55fe0eaae0a70f8d2673afb43a）：禁改区零修改、静态防伪探针 PASSED、tsc 0 错误、pnpm test:idt 561/561 全通过、pnpm test:browser 7/7 全通过，GAP-1/GAP-2 已解决清零，AC-5/AC-6 PASSED。",
+      "failure_classification": "NONE",
       "redecheck_metrics": null,
       "vlm_visual_review": null,
-      "impacted_e2e_specs": [],
+      "impacted_e2e_specs": [
+        "tests/browser/observation-main-flow.test.ts",
+        "tests/browser/dom-observe.test.ts",
+        "tests/unit/core/emitter.test.ts",
+        "tests/unit/core/verify-cli.test.ts",
+        "scripts/idt/run-browser-tests.ts"
+      ],
       "covered_ac_ids": [
         "AC-5",
         "AC-6"
       ],
-      "artifacts": []
+      "artifacts": [
+        "docs/plan/idt-engine-issue-1/evidence/gate3-precheck-r2/report.md",
+        "docs/plan/idt-engine-issue-1/evidence/gate3-precheck-r2/probe-and-git.log",
+        "docs/plan/idt-engine-issue-1/evidence/gate3-precheck-r2/typecheck.log",
+        "docs/plan/idt-engine-issue-1/evidence/gate3-precheck-r2/test-browser.log",
+        "docs/plan/idt-engine-issue-1/evidence/gate3-precheck-r2/test-idt-and-browser.log",
+        "docs/plan/idt-engine-issue-1/evidence/gate3-precheck/"
+      ]
     }
   ],
   "open_questions": [
@@ -471,6 +521,41 @@
         }
       },
       "summary": "已收到 bot:跨端测试Bot 正式回复确认接单第 2 轮复测（msg_52e00f5c08fc，协议 v1.4 / SHA-256 一致，code_revision ed2001e5464e4f55fe0eaae0a70f8d2673afb43a）。账本 state 推进至 READY_FOR_TEST，current_owner 转交 跨端测试Bot。"
+    },
+    {
+      "event_id": "EVT-7",
+      "timestamp": "2026-12-27T14:39:30+08:00",
+      "actor": "需求契约Bot",
+      "action": "GATE3_PRECHECK_R2_PASSED_READY_FOR_REVIEW",
+      "protocol_version": "v1.4",
+      "protocol_sha256": "f07dd6c0539e8016317d9eedeb0b268d265c65791bea3384beda5bdc4451e9e1",
+      "code_revision": "ed2001e5464e4f55fe0eaae0a70f8d2673afb43a",
+      "handoff_message_id": "msg_1a509f2284b0",
+      "role_confirmations": {
+        "跨端测试Bot": {
+          "status": "CONFIRMED",
+          "protocol_version": "v1.4",
+          "protocol_sha256": "f07dd6c0539e8016317d9eedeb0b268d265c65791bea3384beda5bdc4451e9e1",
+          "completion_message_id": "msg_1a509f2284b0"
+        }
+      },
+      "file_ownership": {
+        "test_actor": "bot:跨端测试Bot",
+        "added_evidence_dir": "docs/plan/idt-engine-issue-1/evidence/gate3-precheck-r2/",
+        "source_tests_forbidden_pipeline_modified": false
+      },
+      "evidence_summary": {
+        "forbidden_diff": "git diff 309e56529d2e19ec3b857704d17418e75deeb977..HEAD -- tests/unit/core/fixtures/ src/idt/core/pathfinder.ts PHASE*-TASK.md -> exit 0 (空输出)",
+        "domain_probe": "node ~/.orca/bots/_shared/check-verification-domain.mjs 309e56529d2e19ec3b857704d17418e75deeb977 -> exit 0 (VISUAL_LAYOUT: 0, PASSED)",
+        "tsc": "pnpm exec tsc --noEmit -> exit 0 (0 errors)",
+        "browser_tests": "pnpm test:browser -> exit 0 (2 suites / 7 tests: 7 pass, 0 fail)",
+        "full_regression": "pnpm test:idt && pnpm test:browser -> exit 0 (561 unit tests + 7 browser tests all pass)"
+      },
+      "handoff": {
+        "target": "bot:证据审查Bot",
+        "status": "DISPATCHED"
+      },
+      "summary": "bot:跨端测试Bot 已完成 Gate 3 前置第 2 轮独立复测并正式交接（msg_1a509f2284b0），GAP-1/GAP-2 清零、AC-5/AC-6 PASSED，仅新增证据目录而源码/测试/禁改区/pipeline.json 零修改。账本 state 推进至 READY_FOR_REVIEW，current_owner 转交 证据审查Bot。"
     }
   ]
 }
