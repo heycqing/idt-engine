@@ -7,7 +7,7 @@
   "contract_version": "v1.0",
   "tier": "STANDARD_TRACK",
   "tier_reason": "不符合 spec-tiering-v1 轻量道全部三条准入条件：预计工作量远超半天，涉及 IdtConfig / IR / ObservePage / Healer 接口与 Schema 契约变更，且触碰核心引擎编译、观测与自愈模块。",
-  "state": "READY_FOR_REVIEW",
+  "state": "AWAITING_HUMAN_GATE3",
   "branch": "heycqing/idt-engine-issue1-spec",
   "code_revision": "ed2001e5464e4f55fe0eaae0a70f8d2673afb43a",
   "rework_round": 1,
@@ -20,7 +20,7 @@
     "playwright_version": "1.64.0",
     "chromium_version": "156.0.8078.4"
   },
-  "current_owner": "证据审查Bot",
+  "current_owner": "人类决策者（待 Gate 3 终审）",
   "file_ownership": {
     "gate2_owner": "CqingCodeBot",
     "gate2_modified_files": [
@@ -337,6 +337,55 @@
         "docs/plan/idt-engine-issue-1/evidence/gate3-precheck-r2/test-idt-and-browser.log",
         "docs/plan/idt-engine-issue-1/evidence/gate3-precheck/"
       ]
+    },
+    {
+      "gate": "Gate 3 Review",
+      "type": "INDEPENDENT_READ_ONLY_AUDIT",
+      "reviewer": "bot:证据审查Bot",
+      "verdict": "SUPPORTED",
+      "commit": "ed2001e5464e4f55fe0eaae0a70f8d2673afb43a",
+      "reviewed_head": "7c18e3108c15a21eda51a983e3b2787e482f96b6",
+      "commands": [
+        {
+          "command": "git diff --stat ed2001e5464e4f55fe0eaae0a70f8d2673afb43a..HEAD",
+          "exit_code": 0,
+          "summary": "仅 pipeline.json"
+        },
+        {
+          "command": "node ~/.orca/bots/_shared/check-verification-domain.mjs 309e56529d2e19ec3b857704d17418e75deeb977",
+          "exit_code": 0,
+          "summary": "VISUAL_LAYOUT: 0, 改进 #19 PASSED"
+        },
+        {
+          "command": "pnpm exec tsc --noEmit",
+          "exit_code": 0,
+          "summary": "0 errors"
+        },
+        {
+          "command": "禁改区 git diff 核验",
+          "exit_code": 0,
+          "summary": "空输出"
+        },
+        {
+          "command": "绝对路径正则扫描（排除 lockfile 与第 1 轮历史栈日志）",
+          "exit_code": 0,
+          "summary": "0 命中"
+        }
+      ],
+      "covered_ac_ids": [
+        "AC-1",
+        "AC-2",
+        "AC-3",
+        "AC-4",
+        "AC-5",
+        "AC-6"
+      ],
+      "non_blocking_notes": [
+        "Windows 实机验证待合入后补充",
+        "pnpm-lock.yaml 新增约 3148 行",
+        "未跟踪目录 docs/plan/idt-engine-issue-1/evidence/ 建议本地归档或清理第 1 轮原始栈日志后再提交主分支",
+        "similarity.ts 否定词表可在 Phase 2 扩充"
+      ]
     }
   ],
   "open_questions": [
@@ -409,9 +458,9 @@
           "acceptance_message_id": "msg_33a26e3da4f9"
         },
         "证据审查Bot": {
-          "status": "PENDING_HANDOFF",
+          "status": "CONFIRMED",
           "protocol_version": "v1.4",
-          "protocol_sha256": null
+          "protocol_sha256": "f07dd6c0539e8016317d9eedeb0b268d265c65791bea3384beda5bdc4451e9e1"
         }
       },
       "summary": "已完成 Issue #1 全局架构与代码基线只读调研，起草 Gate 1 需求契约草案（PROPOSED）及初始任务账本（REQUIREMENTS_PROPOSED）。"
@@ -556,6 +605,27 @@
         "status": "DISPATCHED"
       },
       "summary": "bot:跨端测试Bot 已完成 Gate 3 前置第 2 轮独立复测并正式交接（msg_1a509f2284b0），GAP-1/GAP-2 清零、AC-5/AC-6 PASSED，仅新增证据目录而源码/测试/禁改区/pipeline.json 零修改。账本 state 推进至 READY_FOR_REVIEW，current_owner 转交 证据审查Bot。"
+    },
+    {
+      "event_id": "EVT-8",
+      "timestamp": "2026-12-27T14:43:00+08:00",
+      "actor": "需求契约Bot",
+      "action": "GATE3_REVIEW_SUPPORTED_AWAITING_HUMAN_GATE3",
+      "protocol_version": "v1.4",
+      "protocol_sha256": "f07dd6c0539e8016317d9eedeb0b268d265c65791bea3384beda5bdc4451e9e1",
+      "reviewed_code_revision": "ed2001e5464e4f55fe0eaae0a70f8d2673afb43a",
+      "reviewed_head": "7c18e3108c15a21eda51a983e3b2787e482f96b6",
+      "review_message_id": "msg_8a8fc001e4fc",
+      "verdict": "SUPPORTED",
+      "role_confirmations": {
+        "证据审查Bot": {
+          "status": "CONFIRMED",
+          "protocol_version": "v1.4",
+          "protocol_sha256": "f07dd6c0539e8016317d9eedeb0b268d265c65791bea3384beda5bdc4451e9e1",
+          "review_message_id": "msg_8a8fc001e4fc"
+        }
+      },
+      "summary": "bot:证据审查Bot 已完成 Gate 3 独立只读审查并出具结论 SUPPORTED（msg_8a8fc001e4fc，审查目标 ed2001e5464e4f55fe0eaae0a70f8d2673afb43a / reviewed_head 7c18e3108c15a21eda51a983e3b2787e482f96b6），AC-1~AC-6 全域闭环。账本 state 推进至 AWAITING_HUMAN_GATE3，current_owner 设为 人类决策者（待 Gate 3 终审），等待人类针对具体版本下达终审批准原文。"
     }
   ]
 }
