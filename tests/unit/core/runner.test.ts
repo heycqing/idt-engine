@@ -8,6 +8,7 @@ import {
   playwrightCliEntry,
   playwrightTestInvocation,
   runPlaywrightSpec,
+  toProjectRelativeSpecPath,
   RunnerError,
 } from '../../../src/idt/core/runner.js';
 
@@ -301,6 +302,61 @@ describe('runner', () => {
       assert.equal(recordedArgs.some((a) => a.includes('\\')), false);
     } finally {
       fs.rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+
+  it('normalizes symlinked projectRoot and realpath specPath without escaping projectRoot', async () => {
+    const baseDir = fs.mkdtempSync(path.join(os.tmpdir(), 'idt-runner-symlink-'));
+    try {
+      const realRoot = path.join(baseDir, 'real-project');
+      const linkRoot = path.join(baseDir, 'link-project');
+      const specDir = path.join(realRoot, 'tests', 'e2e', 'generated');
+      fs.mkdirSync(specDir, { recursive: true });
+      const realSpec = path.join(fs.realpathSync(specDir), 'flow_1.spec.ts');
+      fs.writeFileSync(realSpec, '// test\n', 'utf8');
+      fs.symlinkSync(realRoot, linkRoot, 'dir');
+
+      assert.equal(
+        toProjectRelativeSpecPath(linkRoot, realSpec),
+        'tests/e2e/generated/flow_1.spec.ts',
+      );
+
+      let recordedArgs: string[] = [];
+      await runPlaywrightSpec(
+        realSpec,
+        linkRoot,
+        async (_c, args, options) => {
+          recordedArgs = args;
+          fs.writeFileSync(
+            String(options?.env?.PLAYWRIGHT_JSON_OUTPUT_NAME),
+            '{}',
+            'utf8',
+          );
+          return { exitCode: 0, stdout: '', stderr: '' };
+        },
+        resolvesToNothing,
+      );
+
+      assert.ok(
+        recordedArgs.includes('tests/e2e/generated/flow_1.spec.ts'),
+        `expected clean relative spec path, got ${recordedArgs.join(' ')}`,
+      );
+    } finally {
+      fs.rmSync(baseDir, { recursive: true, force: true });
+    }
+  });
+
+  it('falls back cleanly in toProjectRelativeSpecPath when neither projectRoot nor specPath exists', () => {
+    const baseDir = fs.mkdtempSync(path.join(os.tmpdir(), 'idt-runner-missing-'));
+    try {
+      const missingRoot = path.join(baseDir, 'not-created-yet', 'project');
+      const missingSpec = path.join(missingRoot, 'tests', 'e2e', 'generated', 'b.spec.ts');
+      assert.equal(
+        toProjectRelativeSpecPath(missingRoot, missingSpec),
+        'tests/e2e/generated/b.spec.ts',
+      );
+    } finally {
+      fs.rmSync(baseDir, { recursive: true, force: true });
     }
   });
 });

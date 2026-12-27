@@ -26,7 +26,7 @@ import { emitAllIrFiles, emitIrFile, emitSpec } from '../../src/idt/core/emitter
 import { heal } from '../../src/idt/core/healer.js';
 import { formatHitMismatchWarning, probe } from '../../src/idt/core/prober.js';
 import { promote } from '../../src/idt/core/promoter.js';
-import { playwrightCliEntry } from '../../src/idt/core/runner.js';
+import { playwrightCliEntry, toProjectRelativeSpecPath } from '../../src/idt/core/runner.js';
 import {
   normalizeBatchExcludes,
   selectBatchRoutes,
@@ -662,12 +662,7 @@ program
       // 不是合法正则，所以统一换成相对项目根的 posix 路径。
       const specs = args
         .filter((arg) => !arg.startsWith('-'))
-        .map((arg) =>
-          path
-            .relative(project.root, path.resolve(process.cwd(), arg))
-            .split(path.sep)
-            .join('/'),
-        );
+        .map((arg) => toProjectRelativeSpecPath(project.root, path.resolve(process.cwd(), arg)));
       const passthrough = args.filter((arg) => arg.startsWith('-'));
       const tail = [
         'test',

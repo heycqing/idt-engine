@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 // @ts-ignore
 import spawn from 'cross-spawn';
+import { toPosixPath } from '../utils/path.js';
 
 export class RunnerError extends Error {
   exitCode: number;
@@ -84,8 +85,44 @@ export function playwrightConfigPath(projectRoot?: string): string {
  * 不经过 pnpm exec —— 包管理器本身出问题时不该把测试一起拖下水，
  * Windows 上也绕开了 .cmd/.ps1 shim。
  */
-export function playwrightCliEntry(projectRoot: string): string | null {
-  let current = path.resolve(projectRoot);
+function resolveRealPath(targetPath: string): string {
+  const resolved = path.resolve(targetPath);
+  const pendingSegments: string[] = [];
+  let cursor = resolved;
+  while (!fs.existsSync(cursor)) {
+    const parent = path.dirname(cursor);
+    if (parent === cursor) {
+      return resolved;
+    }
+    pendingSegments.unshift(path.basename(cursor));
+    cursor = parent;
+  }
+  let realBase: string;
+  try {
+    realBase = fs.realpathSync(cursor);
+  } catch {
+    return resolved;
+  }
+  return pendingSegments.length > 0
+    ? path.join(realBase, ...pendingSegments)
+    : realBase;
+}
+
+/**
+ * Compute a project-root-relative POSIX path even when one side passed through
+ * a symlinked directory (e.g. macOS /tmp -> /private/tmp) or does not exist yet.
+ */
+export function toProjectRelativeSpecPath(
+  projectRoot: string,
+  specPath: string,
+): string {
+  const realRoot = resolveRealPath(projectRoot);
+  const realSpec = resolveRealPath(path.resolve(projectRoot, specPath));
+  return toPosixPath(path.relative(realRoot, realSpec));
+}
+
+function walkUpForPlaywrightCli(startDir: string): string | null {
+  let current = path.resolve(startDir);
   for (;;) {
     const candidate = path.join(current, 'node_modules', 'playwright', 'cli.js');
     if (fs.existsSync(candidate)) return candidate;
@@ -95,6 +132,16 @@ export function playwrightCliEntry(projectRoot: string): string | null {
     if (parent === current) return null;
     current = parent;
   }
+}
+
+export function playwrightCliEntry(projectRoot: string): string | null {
+  const direct = walkUpForPlaywrightCli(projectRoot);
+  if (direct) return direct;
+  const realRoot = resolveRealPath(projectRoot);
+  if (realRoot !== path.resolve(projectRoot)) {
+    return walkUpForPlaywrightCli(realRoot);
+  }
+  return null;
 }
 
 /**
@@ -140,10 +187,8 @@ export async function runPlaywrightSpec(
 
   // Playwright 把位置参数当正则匹配文件路径，绝对 Windows 路径里的反斜杠和
   // 冒号不是合法正则，会匹配不到任何文件（报 No tests found）。
-  const relativeSpec = path
-    .relative(projectRoot, path.resolve(projectRoot, specPath))
-    .split(path.sep)
-    .join('/');
+  // 同时统一两侧 realpath，避免 symlink 根目录（如 /tmp -> /private/tmp）导致相对路径逃逸。
+  const relativeSpec = toProjectRelativeSpecPath(projectRoot, specPath);
 
   const invocation = playwrightTestInvocation(relativeSpec, projectRoot, resolveCli);
   // 必须是绝对路径：生成的 Playwright 配置就放在 .idt/ 下，相对路径会被按
