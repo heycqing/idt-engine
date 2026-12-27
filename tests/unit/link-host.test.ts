@@ -16,6 +16,16 @@ function tempHost(): string {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'idt-link-host-'));
 }
 
+function tempEngine(): string {
+  const engine = fs.mkdtempSync(path.join(os.tmpdir(), 'idt-link-engine-'));
+  fs.mkdirSync(path.join(engine, 'scripts', 'idt'), { recursive: true });
+  fs.mkdirSync(path.join(engine, 'node_modules', 'tsx', 'dist'), { recursive: true });
+  fs.writeFileSync(path.join(engine, 'package.json'), JSON.stringify({ name: 'idt-engine', devDependencies: {} }), 'utf8');
+  fs.writeFileSync(path.join(engine, 'scripts', 'idt', 'cli.ts'), '// test cli\n', 'utf8');
+  fs.writeFileSync(path.join(engine, 'node_modules', 'tsx', 'dist', 'cli.mjs'), '// test tsx\n', 'utf8');
+  return engine;
+}
+
 describe('link-host', () => {
   it('finds page directories and falls back when none exist', () => {
     const host = tempHost();
@@ -34,6 +44,7 @@ describe('link-host', () => {
 
   it('builds a posix path from the host to the engine', () => {
     const rel = toPosixRelative('D:\\host', 'D:\\host\\idt-engine');
+    assert.equal(rel, './idt-engine');
     assert.equal(rel.includes('\\'), false);
   assert.match(desiredScripts('./idt-engine')['idt:sync'], /tsx \.\/idt-engine\/scripts\/idt\/cli\.ts sync/);
   assert.match(desiredScripts('./idt-engine')['idt:probe'], /tsx \.\/idt-engine\/scripts\/idt\/cli\.ts probe/);
@@ -68,7 +79,7 @@ describe('link-host', () => {
 
   it('writes host scripts and config without installing or adding a submodule', () => {
     const host = tempHost();
-    const engineRoot = path.resolve('D:\\mine-prop\\idt-engine');
+    const engineRoot = tempEngine();
     try {
       fs.writeFileSync(
         path.join(host, 'package.json'),
@@ -102,12 +113,13 @@ describe('link-host', () => {
       assert.match(fs.readFileSync(path.join(host, '.gitignore'), 'utf8'), /\.idt\//);
     } finally {
       fs.rmSync(host, { recursive: true, force: true });
+      fs.rmSync(engineRoot, { recursive: true, force: true });
     }
   });
 
   it('writes router globs for a newly linked Vue host', () => {
     const host = tempHost();
-    const engineRoot = path.resolve('D:\\mine-prop\\idt-engine');
+    const engineRoot = tempEngine();
     try {
       fs.writeFileSync(
         path.join(host, 'package.json'),
@@ -132,12 +144,13 @@ describe('link-host', () => {
       assert.match(config, /src\/router\/\*\*\/\*\.\{js,ts\}/);
     } finally {
       fs.rmSync(host, { recursive: true, force: true });
+      fs.rmSync(engineRoot, { recursive: true, force: true });
     }
   });
 
   it('keeps an existing test:e2e script', () => {
     const host = tempHost();
-    const engineRoot = path.resolve('D:\\mine-prop\\idt-engine');
+    const engineRoot = tempEngine();
     try {
       fs.writeFileSync(
         path.join(host, 'package.json'),
@@ -156,12 +169,13 @@ describe('link-host', () => {
       assert.equal(pkg.scripts['test:idt:e2e'], 'playwright test --config=.idt/playwright.config.ts');
     } finally {
       fs.rmSync(host, { recursive: true, force: true });
+      fs.rmSync(engineRoot, { recursive: true, force: true });
     }
   });
 
   it('does not add test:idt:e2e when test:e2e is already the IDT command', () => {
     const host = tempHost();
-    const engineRoot = path.resolve('D:\\mine-prop\\idt-engine');
+    const engineRoot = tempEngine();
     try {
       fs.writeFileSync(
         path.join(host, 'package.json'),
@@ -179,11 +193,12 @@ describe('link-host', () => {
       assert.equal(pkg.scripts['test:idt:e2e'], undefined);
     } finally {
       fs.rmSync(host, { recursive: true, force: true });
+      fs.rmSync(engineRoot, { recursive: true, force: true });
     }
   });
   it('creates the env template without ever creating the key file', () => {
     const host = tempHost();
-    const engineRoot = path.resolve('D:\\mine-prop\\idt-engine');
+    const engineRoot = tempEngine();
     try {
       fs.writeFileSync(
         path.join(host, 'package.json'),
@@ -218,11 +233,12 @@ describe('link-host', () => {
       assert.deepEqual(second.gitignoreAdded, []);
     } finally {
       fs.rmSync(host, { recursive: true, force: true });
+      fs.rmSync(engineRoot, { recursive: true, force: true });
     }
   });
   it('adds -w when the host is a pnpm workspace root', () => {
     const host = tempHost();
-    const engineRoot = path.resolve('D:\\mine-prop\\idt-engine');
+    const engineRoot = tempEngine();
     try {
       fs.writeFileSync(
         path.join(host, 'package.json'),
@@ -251,12 +267,13 @@ describe('link-host', () => {
       assert.ok(add.includes('-w'), `expected -w in ${add.join(' ')}`);
     } finally {
       fs.rmSync(host, { recursive: true, force: true });
+      fs.rmSync(engineRoot, { recursive: true, force: true });
     }
   });
 
   it('does not add -w for a plain single-package host', () => {
     const host = tempHost();
-    const engineRoot = path.resolve('D:\\mine-prop\\idt-engine');
+    const engineRoot = tempEngine();
     try {
       fs.writeFileSync(
         path.join(host, 'package.json'),
@@ -282,11 +299,12 @@ describe('link-host', () => {
       assert.equal(add.includes('-w'), false);
     } finally {
       fs.rmSync(host, { recursive: true, force: true });
+      fs.rmSync(engineRoot, { recursive: true, force: true });
     }
   });
   it('writes the idt marker into a named project package', () => {
     const host = tempHost();
-    const engineRoot = path.resolve('D:\\mine-prop\\idt-engine');
+    const engineRoot = tempEngine();
     try {
       fs.writeFileSync(
         path.join(host, 'package.json'),
@@ -316,12 +334,13 @@ describe('link-host', () => {
       assert.equal(result.markerWritten, 'caida');
     } finally {
       fs.rmSync(host, { recursive: true, force: true });
+      fs.rmSync(engineRoot, { recursive: true, force: true });
     }
   });
 
   it('honours an explicit project name and keeps an existing marker untouched', () => {
     const host = tempHost();
-    const engineRoot = path.resolve('D:\\mine-prop\\idt-engine');
+    const engineRoot = tempEngine();
     try {
       fs.writeFileSync(path.join(host, 'package.json'), JSON.stringify({ name: 'root' }), 'utf8');
       const appDir = path.join(host, 'apps', 'yk');
@@ -361,12 +380,13 @@ describe('link-host', () => {
       assert.equal(second.markerWritten, null);
     } finally {
       fs.rmSync(host, { recursive: true, force: true });
+      fs.rmSync(engineRoot, { recursive: true, force: true });
     }
   });
 
   it('leaves every package alone when no project is given', () => {
     const host = tempHost();
-    const engineRoot = path.resolve('D:\\mine-prop\\idt-engine');
+    const engineRoot = tempEngine();
     try {
       fs.writeFileSync(path.join(host, 'package.json'), JSON.stringify({ name: 'root' }), 'utf8');
       const appDir = path.join(host, 'apps', 'caida');
@@ -389,6 +409,7 @@ describe('link-host', () => {
       assert.equal(result.markerWritten, null);
     } finally {
       fs.rmSync(host, { recursive: true, force: true });
+      fs.rmSync(engineRoot, { recursive: true, force: true });
     }
   });
 });

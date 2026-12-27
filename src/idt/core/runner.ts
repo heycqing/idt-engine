@@ -89,6 +89,8 @@ export function playwrightCliEntry(projectRoot: string): string | null {
   for (;;) {
     const candidate = path.join(current, 'node_modules', 'playwright', 'cli.js');
     if (fs.existsSync(candidate)) return candidate;
+    const testCandidate = path.join(current, 'node_modules', '@playwright', 'test', 'cli.js');
+    if (fs.existsSync(testCandidate)) return testCandidate;
     const parent = path.dirname(current);
     if (parent === current) return null;
     current = parent;

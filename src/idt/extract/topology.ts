@@ -3,8 +3,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Project, Node, SyntaxKind, type SourceFile } from 'ts-morph';
 import { loadIdtConfig } from '../config/load.js';
-import type { IdtConfig } from '../schemas/config.schema.js';
-import { DEFAULT_DEFERRED_CONTAINERS } from '../schemas/config.schema.js';
+import {
+  DEFAULT_DEFERRED_CONTAINERS,
+  IdtConfigSchema,
+  type IdtConfig,
+} from '../schemas/config.schema.js';
 import {
   toPosixPath,
   toRoutePattern,
@@ -175,7 +178,7 @@ export function extractProjectTopology(
   projectRoot: string,
   options: ExtractTopologyOptions = {},
 ): ProjectTopology {
-  const config = options.config ?? loadIdtConfig(projectRoot);
+  const config = IdtConfigSchema.parse(options.config ?? loadIdtConfig(projectRoot));
 
   const project = new Project({
     compilerOptions: {

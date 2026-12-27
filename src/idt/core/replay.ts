@@ -31,9 +31,11 @@ export interface ReplayPage {
   readHit(): Promise<string | null>;
 }
 
+export type ReplayTargetKind = 'action' | 'routeGuard' | 'domDelta';
+
 export async function replayUntil(
   ir: StateTransitionIR,
-  target: { stageIndex: number; actionIndex: number; kind?: 'action' | 'routeGuard' },
+  target: { stageIndex: number; actionIndex: number; kind?: ReplayTargetKind },
   page: ReplayPage,
   router: RouterUrlOptions = DEFAULT_ROUTER_URL_OPTIONS,
 ): Promise<string> {
@@ -42,7 +44,7 @@ export async function replayUntil(
 
 export async function replayUntilCaptured<T>(
   ir: StateTransitionIR,
-  target: { stageIndex: number; actionIndex: number; kind?: 'action' | 'routeGuard' },
+  target: { stageIndex: number; actionIndex: number; kind?: ReplayTargetKind },
   page: ReplayPage,
   router: RouterUrlOptions,
   capture: (page: ReplayPage) => Promise<T>,
@@ -68,8 +70,8 @@ export async function replayUntilCaptured<T>(
     }
 
     // Execute actions in emission order
-    // routeGuard 目标要把本 stage 的动作跑完再取快照，所以不在动作处停
-    const stopAtAction = target.kind !== 'routeGuard';
+    // routeGuard / domDelta 目标要把本 stage 的动作跑完再取观测帧，所以不在动作处停
+    const stopAtAction = target.kind !== 'routeGuard' && target.kind !== 'domDelta';
 
     for (const actionIndex of emissionIndices) {
       if (stopAtAction && stageIdx === target.stageIndex && actionIndex === target.actionIndex) {
@@ -103,6 +105,11 @@ export async function replayUntilCaptured<T>(
           );
           break;
       }
+    }
+
+    // domDelta 断言在所有动作完成之后、routeGuard 之前执行
+    if (target.kind === 'domDelta' && stageIdx === target.stageIndex) {
+      return await capture(page);
     }
 
     // When all actions in this stage precede the failure action,

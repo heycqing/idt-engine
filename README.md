@@ -1,26 +1,26 @@
-# IDT Engine 阶段 5
+# IDT Engine (Phase 1 收敛版)
 
-本项目为 IDT 引擎的阶段 5 实现，将 `gen` 装配到 spec 生成，并补齐了 Playwright 配置。单测不访问网络，也不启动浏览器，CI（`.github/workflows/ci.yml`）只跑类型检查和单测，不装浏览器、不调模型。
+本项目为 IDT（Intent-Driven Deterministic Testing）引擎实现，将意图编译为确定性 State Transition IR 与 Playwright `.spec.ts`。单测（`tests/unit/`）不访问网络、也不启动浏览器；CI（`.github/workflows/ci.yml`）只跑类型检查（`pnpm exec tsc --noEmit`）和单测（`pnpm test:idt`），不装浏览器、不调模型。需要真实 Chromium 环境的回归用例位于 `tests/browser/`，通过独立命令 `pnpm test:browser` 执行。
 
-系统规范与设计文档请参考：`D:\mine-prop\过去的知识图谱\AI与智能体工程\IDT引擎`。
+系统契约与仓内设计文档请参考：[requirements.md](docs/plan/idt-engine-issue-1/requirements.md) 与 [phase-1-convergence.md](docs/architecture/phase-1-convergence.md)（仓外知识库目录由人工另行同步）。
 
 ## 接入宿主
 
-引擎代码留在本仓库，不复制到宿主。在引擎仓库执行一次，就会把命令写进宿主的 `package.json`，并在宿主根目录生成 `idt.config.ts` 和 `playwright.idt.config.ts`。
+引擎代码留在本仓库，不复制到宿主。在引擎仓库执行一次，就会把命令写进宿主的 `package.json`，并在宿主根目录生成 `idt.config.ts`。
 
 宿主已经是 Git 仓库时，脚本会把 `https://github.com/heycqing/idt-engine.git` 加为子模块 `idt-engine`。这样宿主换机器后仍然指到这份仓库。不想加子模块时加上 `--no-submodule`，命令会指向你本机的引擎目录。
 
-```powershell
-Set-Location "D:\mine-prop\idt-engine"
-pnpm idt:link -- --host "D:\宿主仓库根目录"
+```bash
+cd <path-to-idt-engine>
+pnpm idt:link -- --host <host-repo-root>
 ```
 
 脚本接着安装缺的依赖、执行 `pnpm idt:sync`、安装 Chromium。只想先改文件时加 `--no-install`。
 
 宿主是 monorepo 时加 `--project <相对路径>`，顺手把 IDT 标志写进那个业务方的 `package.json`；标志里的项目名默认取目录名，要改用 `--project-name`。已经有标志的包不会被覆盖。
 
-```powershell
-pnpm idt:link -- --host "D:\宿主仓库根目录" --project apps/caida
+```bash
+pnpm idt:link -- --host <host-repo-root> --project apps/caida
 ```
 
 依赖装在宿主的 workspace 根（pnpm 在根目录执行 `add` 需要 `-w`，脚本会自己判断）。`tsx` 依赖 `esbuild` 的 install 脚本放置原生二进制，pnpm 10+ 默认不执行，宿主要在 `pnpm-workspace.yaml` 的 `allowBuilds` 里放行，否则四条 idt 命令都没有可执行文件。
@@ -181,6 +181,13 @@ CI 只执行固化后的确定性脚本，不运行 probe，因此仍符合「�
 
 一个标志都没有时退化为单项目，项目根就是 IDT 根目录，产物路径和行为与引入本机制之前完全一致。
 
+## 理论边界与运行期收敛（Phase 1）
+
+1. **静态提取 Soundiness 边界**：`idt:sync` 基于 AST 静态解析路由、页面与组件跳转（属于工程化的欠近似静态拓扑），用于生成可控的编译期上下文；对于动态渲染、无显式 ARIA role 的可点元素以及运行期才能观测到的 DOM 效果，引擎不强求宿主改造生产源码，而是交由运行期 `idt:observe`、`idt:probe` 与 `idt:heal` 补齐确定性证据，并坚持「概率留在编译/观测期，确定性脚本进 CI」。
+2. **可选依赖与接口边界隔离**：`@midscene/web` 与 `playwright` 在 `package.json` 中声明为 `optionalDependencies`，并通过结构化接口隔离边界；独立仓在不安装可选运行时或未配置模型密钥时，`tsc --noEmit`、`idt:sync`、`idt:emit`、`idt:verify` 与 `pnpm test:idt` 均可独立运行并通过。
+3. **统一观测与自愈通道**：`idt:heal` 与 `idt:probe` / `idt:observe` 共用 `src/idt/core/dom-observe.ts` DOM 直取通道（在页面禁止 JS 或求值返回空时安全回退至 `ariaSnapshot()`），支持 `action`、`routeGuard` 就绪断言、`role: 'text'` 目标以及 `domDelta`（含 `appearedSelector`）自愈。自愈候选决策采用「DOM 结构邻近度评分 + 否定词/反义词冲突护栏 + 低置信度人工确认」策略，避免短文本误拒与语义翻转误修。
+4. **跨平台运行规范**：路径工具函数统一兼容 Windows（`\`）与 POSIX（`/`）分隔符，测试夹具避免绑定机器特定绝对路径或未规范化的系统临时目录符号链接。
+
 ## Hash 路由
 
 `idt:sync` 会从 `routerGlobs` 命中的文件里识别路由模式：认 `new VueRouter({ mode })`，也认 `createRouter({ history: createWebHashHistory() })`。识别结果写进拓扑顶层的 `router` 字段，`goto` 和 `waitForURL` 据此装配。
@@ -210,7 +217,9 @@ IR 本身只存应用路由，不带 `#`。同一条 IR 在宿主从 hash 换成
 - 离线校验生成用例：`pnpm idt:verify [--project <name>] [--strict]`（不指定项目时校验全部项目；拓扑陈旧时报错，开发期惯用 `pnpm idt:sync && pnpm idt:verify`）
 - 运行某个项目的端到端测试：`pnpm idt:test [spec...] [--project <name>] [playwright 参数]`
 - 列出发现到的 IDT 项目：`pnpm idt:projects`
-- 运行单元测试套件：`pnpm test:idt`（单测在 `tests/unit/`，不访问网络，也不启动浏览器）
+- 运行类型检查：`pnpm exec tsc --noEmit`
+- 运行无浏览器单元测试套件：`pnpm test:idt`（单测在 `tests/unit/`，不访问网络，也不启动浏览器）
+- 运行浏览器回归测试套件：`pnpm test:browser`（用例在 `tests/browser/`，需要本地已安装 Playwright Chromium）
 
 新生成的 IR 与 spec 使用同一个 `<路由-slug>__<flowId>` 文件名 stem，例如
 `credit-finance-cash-repay__flow_2b0c09cda9.ir.json` 与同名 `.spec.ts`。路由 slug

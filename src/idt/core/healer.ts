@@ -1,13 +1,16 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { type StateTransitionIR } from './ir-schema.js';
+import { AppearedRoleSchema, type StateTransitionIR } from './ir-schema.js';
 import { emitSpec } from './emitter.js';
 import { runPlaywrightSpec } from './runner.js';
-import { replayUntil, launchChromiumReplay } from './replay.js';
+import { replayUntilCaptured, launchChromiumReplay } from './replay.js';
 import { readRouterOptions } from './route-url.js';
 import { parseAriaSnapshot } from './aria-snapshot.js';
-import { chooseReplacement } from './similarity.js';
+import { chooseHealCandidate, type HealCandidateInput } from './similarity.js';
 import { findTriggerActionIndex } from './action-order.js';
+import type { ObservedElement } from './dom-observe.js';
+import { TAG_ROLES } from '../extract/vue-sfc.js';
+import { redactSecrets } from './secret-redaction.js';
 
 export function firstFailure(
   report: unknown,
@@ -69,16 +72,22 @@ export function firstFailure(
 }
 
 /**
- * 自愈目标。action 指某条动作的 targetName，routeGuard 指 stage 的
- * readyName —— 后者在 emit 出来的 spec 里同样是一行 getByRole，
- * 此前只扫 actions，断言失败时直接报"定位不到可自愈的目标"。
+ * 自愈目标。action 指某条动作的 targetName，routeGuard 指 stage 的 readyName，
+ * domDelta 指动作后出现的语义定位或 CSS 结构选择器断言。
  */
 export interface HealTarget {
-  kind: 'action' | 'routeGuard';
+  kind: 'action' | 'routeGuard' | 'domDelta';
   stageIndex: number;
   actionIndex: number;
   role: string;
   name: string;
+  selector?: string;
+}
+
+export interface HealObservationFrame {
+  observed?: ObservedElement[];
+  ariaSnapshot?: string;
+  expectedSelector?: string;
 }
 
 export function locateHealTarget(
@@ -110,8 +119,13 @@ export function locateHealTarget(
       /getByText\(\s*("(?:[^"\\]|\\.)*")\s*,\s*\{\s*exact:\s*true\s*\}\)/g,
     ),
   );
+  const locatorMatches = Array.from(
+    lineText.matchAll(
+      /page\.locator\(\s*("(?:[^"\\]|\\.)*")\s*\)(?:\.filter\(\s*\{\s*hasText:\s*("(?:[^"\\]|\\.)*")\s*\}\s*\))?/g,
+    ),
+  );
 
-  if (roleMatches.length + textMatches.length !== 1) {
+  if (roleMatches.length + textMatches.length + locatorMatches.length !== 1) {
     const err = new Error(
       `Line ${failure.line} does not contain exactly one supported named locator call`,
     );
@@ -121,13 +135,18 @@ export function locateHealTarget(
 
   let role: string;
   let name: string;
+  let selector: string | undefined;
   try {
     if (roleMatches.length === 1) {
       role = JSON.parse(roleMatches[0][1]);
       name = JSON.parse(roleMatches[0][2]);
-    } else {
+    } else if (textMatches.length === 1) {
       role = 'text';
       name = JSON.parse(textMatches[0][1]);
+    } else {
+      role = 'selector';
+      selector = JSON.parse(locatorMatches[0][1]);
+      name = locatorMatches[0][2] ? JSON.parse(locatorMatches[0][2]) : '';
     }
   } catch (parseErr: any) {
     const err = new Error(`Failed to parse locator arguments: ${parseErr.message}`);
@@ -135,8 +154,8 @@ export function locateHealTarget(
     throw err;
   }
 
-  // Collect IR actions in emitter emission order
-  const emittedActions: HealTarget[] = [];
+  // Collect IR targets in emitter emission order
+  const emittedTargets: HealTarget[] = [];
 
   for (let stageIdx = 0; stageIdx < ir.stages.length; stageIdx++) {
     const stage = ir.stages[stageIdx];
@@ -146,7 +165,7 @@ export function locateHealTarget(
     // Prior non-trigger actions
     for (let i = 0; i < actions.length; i++) {
       if (i !== triggerIndex) {
-        emittedActions.push({
+        emittedTargets.push({
           kind: 'action',
           stageIndex: stageIdx,
           actionIndex: i,
@@ -158,7 +177,7 @@ export function locateHealTarget(
 
     // Trigger action
     if (triggerIndex >= 0) {
-      emittedActions.push({
+      emittedTargets.push({
         kind: 'action',
         stageIndex: stageIdx,
         actionIndex: triggerIndex,
@@ -167,10 +186,33 @@ export function locateHealTarget(
       });
     }
 
-    // routeGuard 的 ready 断言紧跟在本 stage 的动作之后被 emit 出来
+    const domDelta = stage.invariants.domDelta;
+    if (domDelta) {
+      const actionIndex = Math.max(actions.length - 1, 0);
+      if ('appearedSelector' in domDelta) {
+        emittedTargets.push({
+          kind: 'domDelta',
+          stageIndex: stageIdx,
+          actionIndex,
+          role: 'selector',
+          name: domDelta.appearedText ?? '',
+          selector: domDelta.appearedSelector,
+        });
+      } else {
+        emittedTargets.push({
+          kind: 'domDelta',
+          stageIndex: stageIdx,
+          actionIndex,
+          role: domDelta.appearedRole,
+          name: domDelta.appearedName,
+        });
+      }
+    }
+
+    // routeGuard 的 ready 断言紧跟在本 stage 的动作与 domDelta 之后被 emit 出来
     const guard = stage.invariants.routeGuard;
     if (guard?.readyRole && guard.readyName) {
-      emittedActions.push({
+      emittedTargets.push({
         kind: 'routeGuard',
         stageIndex: stageIdx,
         actionIndex: Math.max(actions.length - 1, 0),
@@ -180,19 +222,24 @@ export function locateHealTarget(
     }
   }
 
-  const matchedActions = emittedActions.filter(
-    (a) => a.role === role && a.name === name,
-  );
+  const matchedTargets = emittedTargets.filter((item) => {
+    if (selector !== undefined) {
+      return item.role === 'selector' && item.selector === selector && item.name === name;
+    }
+    return item.role === role && item.name === name;
+  });
 
-  if (matchedActions.length !== 1) {
+  if (matchedTargets.length !== 1) {
     const err = new Error(
-      `IR 里匹配 role "${role}" 且 name "${name}" 的可自愈位置不唯一，找到 ${matchedActions.length} 个`,
+      selector !== undefined
+        ? `IR 里匹配 selector "${selector}" 的可自愈位置不唯一，找到 ${matchedTargets.length} 个`
+        : `IR 里匹配 role "${role}" 且 name "${name}" 的可自愈位置不唯一，找到 ${matchedTargets.length} 个`,
     );
     (err as any).exitCode = 2;
     throw err;
   }
 
-  return matchedActions[0];
+  return matchedTargets[0];
 }
 
 export interface HealOptions {
@@ -203,13 +250,19 @@ export interface HealOptions {
   runSpec?: (
     specPath: string,
   ) => Promise<{ exitCode: number; report: unknown }>;
-  replay?: (ir: StateTransitionIR, target: HealTarget) => Promise<string>;
+  replay?: (
+    ir: StateTransitionIR,
+    target: HealTarget,
+  ) => Promise<string | HealObservationFrame>;
 }
 
 export interface HealResult {
   exitCode: number;
   replaced?: boolean;
   newTargetName?: string;
+  newSelector?: string;
+  observation?: 'dom' | 'aria';
+  needsConfirmation?: boolean;
   /** 失败原因。每个失败分支都带上，否则调用方只看到一个退出码。 */
   reason?: string;
 }
@@ -221,6 +274,68 @@ function atomicWrite(targetPath: string, content: string): void {
     fs.unlinkSync(targetPath);
   }
   fs.renameSync(tmpPath, targetPath);
+}
+
+function observedSemanticRole(element: ObservedElement): string | undefined {
+  return element.role?.trim()
+    || TAG_ROLES[element.tag]
+    || (element.ownText ? 'text' : undefined);
+}
+
+function cssContainsTagRole(css: string, targetRole: string): boolean {
+  const segments = css.split(/\s*>\s*/);
+  return segments.some((segment) => {
+    const tag = segment.replace(/#.*/, '').replace(/\..*/, '').replace(/:.*/, '').trim();
+    return TAG_ROLES[tag] === targetRole;
+  });
+}
+
+function collectDomCandidates(
+  observed: ObservedElement[],
+  target: HealTarget,
+): HealCandidateInput[] {
+  const visible = observed.filter((el) => el.visible);
+  if (target.role === 'selector') {
+    return visible
+      .map((el) => ({
+        name: redactSecrets((el.ownText || el.alt || '').trim()),
+        css: el.css,
+      }))
+      .filter((cand) => target.name === '' || cand.name.length > 0);
+  }
+
+  const direct = visible
+    .filter((el) => observedSemanticRole(el) === target.role)
+    .map((el) => ({
+      name: redactSecrets((el.ownText || el.alt || '').trim()),
+      css: el.css,
+    }))
+    .filter((cand) => cand.name.length > 0);
+  if (direct.length > 0) return direct;
+
+  // Nested span/div inside a semantic control (e.g. <button><span>确认</span></button>)
+  if (target.role !== 'text') {
+    return visible
+      .filter((el) => cssContainsTagRole(el.css, target.role))
+      .map((el) => ({
+        name: redactSecrets((el.ownText || el.alt || '').trim()),
+        css: el.css,
+      }))
+      .filter((cand) => cand.name.length > 0);
+  }
+
+  return [];
+}
+
+function collectAriaCandidates(
+  snapshot: string,
+  targetRole: string,
+): HealCandidateInput[] {
+  if (!snapshot) return [];
+  return parseAriaSnapshot(snapshot)
+    .filter((el) => el.role === targetRole)
+    .map((el) => ({ name: redactSecrets(el.name) }))
+    .filter((cand) => cand.name.length > 0);
 }
 
 export async function heal(options: HealOptions): Promise<HealResult> {
@@ -291,49 +406,132 @@ export async function heal(options: HealOptions): Promise<HealResult> {
     };
   }
 
-  // 4. Replay
+  // 4. Replay using unified DOM direct observation with ARIA snapshot fallback
   const replayImpl =
     options.replay ??
-    (async (currentIr, healTarget) => {
+    (async (currentIr, healTarget): Promise<HealObservationFrame> => {
       return launchChromiumReplay(
         options.projectRoot,
         currentIr.setup?.storageStatePath,
-        (page) => replayUntil(currentIr, healTarget, page, readRouterOptions(options.projectRoot)),
+        (page) => replayUntilCaptured(
+          currentIr,
+          healTarget,
+          page,
+          readRouterOptions(options.projectRoot),
+          async (currentPage) => {
+            let observed: ObservedElement[] = [];
+            try {
+              observed = await currentPage.observe();
+            } catch {
+              observed = [];
+            }
+            let ariaSnapshot = '';
+            if (observed.length === 0 || collectDomCandidates(observed, healTarget).length === 0) {
+              try {
+                ariaSnapshot = await currentPage.ariaSnapshot();
+              } catch {
+                ariaSnapshot = '';
+              }
+            }
+            return { observed, ariaSnapshot };
+          },
+        ),
         options.baseUrl,
       );
     });
 
-  let snapshot: string;
+  let rawObservation: string | HealObservationFrame;
   try {
-    snapshot = await replayImpl(ir, target);
+    rawObservation = await replayImpl(ir, target);
   } catch (err: any) {
-    return { exitCode: 2, reason: `重放取 aria 快照失败：${err?.message ?? err}` };
-  }
-
-  // 5. Parse aria snapshot and choose replacement
-  const elements = parseAriaSnapshot(snapshot);
-  const candidateNames = elements
-    .filter((el) => el.role === target.role)
-    .map((el) => el.name);
-
-  const choice = chooseReplacement(target.name, candidateNames);
-  if (!choice.ok) {
     return {
       exitCode: 2,
-      reason:
-        `aria 快照里没有足够接近 "${target.name}" 的 ${target.role}。` +
-        `候选：${candidateNames.length ? candidateNames.join(' / ') : '（无）'}`,
+      reason: redactSecrets(`重放取页面观测失败：${err?.message ?? err}`),
     };
   }
 
-  // 6. Update targetName in IR and re-emit spec
+  const frame: HealObservationFrame = typeof rawObservation === 'string'
+    ? { ariaSnapshot: rawObservation }
+    : rawObservation;
+
+  const domCandidates = frame.observed?.length
+    ? collectDomCandidates(frame.observed, target)
+    : [];
+  const useDom = domCandidates.length > 0;
+  const observation: 'dom' | 'aria' = useDom ? 'dom' : 'aria';
+
+  if (target.role === 'selector' && !useDom) {
+    return {
+      exitCode: 2,
+      observation: 'aria',
+      needsConfirmation: true,
+      reason: redactSecrets(
+        `domDelta 结构选择器 "${target.selector ?? ''}" 需要 DOM 直取通道才可自愈，当前仅获取到 ARIA 回退快照，需人工确认`,
+      ),
+    };
+  }
+
+  const candidates = useDom
+    ? domCandidates
+    : collectAriaCandidates(frame.ariaSnapshot ?? '', target.role);
+
+  const expectedCss = frame.expectedSelector ?? target.selector;
+  const choice = chooseHealCandidate({
+    currentName: target.name,
+    candidates,
+    expectedCss,
+  });
+
+  if (!choice.ok) {
+    const candidateNames = Array.from(new Set(candidates.map((c) => c.name))).filter(Boolean);
+    const candidateSummary = candidateNames.length ? candidateNames.join(' / ') : '（无）';
+    let detail = '';
+    if (choice.reason === 'negation-conflict') {
+      detail = `命中否定词/语义反转护栏，已拒绝将 "${target.name}" 替换为 ${choice.blockedByNegation?.join(' / ') || candidateSummary}，需人工确认`;
+    } else if (choice.reason === 'gap') {
+      detail = `存在多个高置信候选与 "${target.name}" 分差过小，需人工确认。候选：${candidateSummary}`;
+    } else if (choice.reason === 'low') {
+      detail = `候选与 "${target.name}" 置信度不足（${target.role}），需人工确认。候选：${candidateSummary}`;
+    } else {
+      detail = `${observation === 'dom' ? 'DOM 观测' : 'aria 快照'}里没有找到 "${target.name}" 对应的 ${target.role} 候选。候选：${candidateSummary}`;
+    }
+    return {
+      exitCode: 2,
+      observation,
+      needsConfirmation: true,
+      reason: redactSecrets(detail),
+    };
+  }
+
+  // 6. Update target in IR and re-emit spec
   const updatedIr: StateTransitionIR = JSON.parse(JSON.stringify(ir));
   if (target.kind === 'routeGuard') {
     const guard = updatedIr.stages[target.stageIndex].invariants.routeGuard;
     if (!guard) {
-      return { exitCode: 2, reason: '目标 stage 上已经没有 routeGuard 了' };
+      return { exitCode: 2, observation, reason: '目标 stage 上已经没有 routeGuard 了' };
     }
     guard.readyName = choice.name;
+  } else if (target.kind === 'domDelta') {
+    const stage = updatedIr.stages[target.stageIndex];
+    const currentDelta = stage.invariants.domDelta;
+    if (!currentDelta) {
+      return { exitCode: 2, observation, reason: '目标 stage 上已经没有 domDelta 了' };
+    }
+    if ('appearedSelector' in currentDelta) {
+      stage.invariants.domDelta = {
+        appearedSelector: choice.css ?? currentDelta.appearedSelector,
+        ...(choice.name ? { appearedText: choice.name } : {}),
+      };
+    } else {
+      const parsedRole = AppearedRoleSchema.safeParse(target.role);
+      if (!parsedRole.success) {
+        return { exitCode: 2, observation, reason: `不支持的 appearedRole：${target.role}` };
+      }
+      stage.invariants.domDelta = {
+        appearedRole: parsedRole.data,
+        appearedName: choice.name,
+      };
+    }
   } else {
     updatedIr.stages[target.stageIndex].actions[target.actionIndex].targetName =
       choice.name;
@@ -344,7 +542,11 @@ export async function heal(options: HealOptions): Promise<HealResult> {
     // 必须带上路由模式，否则自愈会把 hash 地址重写成 history
     newSpecContent = emitSpec(updatedIr, readRouterOptions(options.projectRoot));
   } catch (err: any) {
-    return { exitCode: 2, reason: `重新生成 spec 失败：${err?.message ?? err}` };
+    return {
+      exitCode: 2,
+      observation,
+      reason: redactSecrets(`重新生成 spec 失败：${err?.message ?? err}`),
+    };
   }
 
   const updatedIrJson = JSON.stringify(updatedIr, null, 2) + '\n';
@@ -357,7 +559,9 @@ export async function heal(options: HealOptions): Promise<HealResult> {
     return {
       exitCode: 0,
       replaced: true,
-      newTargetName: choice.name,
+      observation,
+      newTargetName: choice.name || choice.css,
+      ...(choice.css && target.role === 'selector' ? { newSelector: choice.css } : {}),
     };
   }
 
@@ -366,6 +570,7 @@ export async function heal(options: HealOptions): Promise<HealResult> {
   atomicWrite(resolvedSpecPath, originalSpecContent);
   return {
     exitCode: 1,
-    reason: `换成 "${choice.name}" 后重跑仍然失败，已回滚到原始内容`,
+    observation,
+    reason: redactSecrets(`换成 "${choice.name || choice.css}" 后重跑仍然失败，已回滚到原始内容`),
   };
 }

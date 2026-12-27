@@ -197,8 +197,8 @@ export function resolveProjects(idtRoot: string, config: IdtConfig): IdtProject[
       root,
       implicit: true,
       pageGlobs: config.pageGlobs,
-      routerGlobs: config.routerGlobs,
-      localeFiles: config.localeFiles,
+      routerGlobs: config.routerGlobs ?? [],
+      localeFiles: config.localeFiles ?? [],
       deferredContainers: config.deferredContainers ?? DEFAULT_DEFERRED_CONTAINERS,
       devCommand: devCommandOf(readMarker(path.join(root, 'package.json')) ?? {
         marker: {},

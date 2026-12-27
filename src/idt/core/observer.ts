@@ -1,7 +1,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import type { Browser, BrowserContext, Page } from 'playwright';
+import type {
+  PlaywrightBrowser,
+  PlaywrightBrowserContext,
+  PlaywrightPage,
+} from './playwright-runtime.js';
 import type { IdtProject } from '../config/projects.js';
 import { TAG_ROLES } from '../extract/vue-sfc.js';
 import type { ProjectTopology } from '../schemas/topology.schema.js';
@@ -409,11 +413,11 @@ async function defaultRuntime(options: {
   networkAllowlist: NetworkEvidenceAllowance[];
 }): Promise<ObserveRuntimeSession> {
   const { chromium } = resolveMidscenePlaywrightRuntime();
-  const browser: Browser = await chromium.launch({ headless: !options.headed });
-  let context: BrowserContext | undefined;
+  const browser: PlaywrightBrowser = await chromium.launch({ headless: !options.headed });
+  let context: PlaywrightBrowserContext | undefined;
   try {
     context = await browser.newContext({ serviceWorkers: 'block' });
-    const page: Page = await context.newPage();
+    const page: PlaywrightPage = await context.newPage();
     const baseOrigin = new URL(options.baseUrl).origin;
     let lastBlockedEvent: BlockedSecurityEvent | null = null;
     let observedNetwork: Array<{ method: string; url: string; status: number }> = [];
@@ -495,6 +499,25 @@ async function defaultRuntime(options: {
     });
     await page.addInitScript(actionGuardScript(options.allowedActions, options.router));
     await page.addInitScript(hitProbeScript());
+    const readBlockedSecurityEvent = async (): Promise<BlockedSecurityEvent | null> => {
+      const pageInfo: any = await page.evaluate(readBlockedActionScript());
+      if (pageInfo) {
+        const label = pageInfo.name ? ` "${pageInfo.name}"` : '';
+        const role = pageInfo.role ? ` (${pageInfo.role})` : '';
+        return {
+          type: 'action_guard_rejected',
+          message: `IDT observe blocked an unapproved or risky control${label}${role} (action_guard_rejected)`,
+          targetRole: pageInfo.role,
+          targetName: pageInfo.name,
+        };
+      }
+      if (lastBlockedEvent) {
+        const event = lastBlockedEvent;
+        lastBlockedEvent = null;
+        return event;
+      }
+      return null;
+    };
     return {
       page: {
         url: () => page.url(),
@@ -516,27 +539,9 @@ async function defaultRuntime(options: {
           await page.evaluate(readHitScript());
           await page.evaluate(readBlockedActionScript());
         },
-        async readBlockedSecurityEvent() {
-          const pageInfo: any = await page.evaluate(readBlockedActionScript());
-          if (pageInfo) {
-            const label = pageInfo.name ? ` "${pageInfo.name}"` : '';
-            const role = pageInfo.role ? ` (${pageInfo.role})` : '';
-            return {
-              type: 'action_guard_rejected',
-              message: `IDT observe blocked an unapproved or risky control${label}${role} (action_guard_rejected)`,
-              targetRole: pageInfo.role,
-              targetName: pageInfo.name,
-            };
-          }
-          if (lastBlockedEvent) {
-            const event = lastBlockedEvent;
-            lastBlockedEvent = null;
-            return event;
-          }
-          return null;
-        },
+        readBlockedSecurityEvent,
         async readBlockedAction() {
-          const event = await this.readBlockedSecurityEvent();
+          const event = await readBlockedSecurityEvent();
           return Boolean(event);
         },
         drainNetwork() {

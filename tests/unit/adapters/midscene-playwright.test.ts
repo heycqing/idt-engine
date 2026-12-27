@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { createRequire } from 'node:module';
 import {
+  createDefaultMidsceneAgentFactory,
   executeMidsceneIntent,
   normalizeMidsceneAction,
   resolveMidscenePlaywrightRuntime,
@@ -27,14 +27,55 @@ describe('normalizeMidsceneAction', () => {
   });
 });
 
-describe('Midscene Playwright peer', () => {
-  it('uses the same Playwright peer module as @midscene/web', () => {
-    const localRequire = createRequire(import.meta.url);
-    const expectedEntry = localRequire.resolve('playwright');
-    const midsceneEntry = localRequire.resolve('@midscene/web/playwright');
-    const midscenePeerEntry = createRequire(midsceneEntry).resolve('playwright');
-    assert.equal(expectedEntry, midscenePeerEntry);
-    assert.equal(resolveMidscenePlaywrightRuntime().chromium, localRequire('playwright').chromium);
+describe('Midscene Playwright optional runtime boundary', () => {
+  it('resolves Playwright runtime even when optional @midscene/web is absent', () => {
+    const runtime = resolveMidscenePlaywrightRuntime();
+    assert.equal(typeof runtime.chromium?.launch, 'function');
+  });
+
+  it('constructs PlaywrightAgent through the injected module loader', async () => {
+    let constructedWith: { page: unknown; generateReport: boolean } | undefined;
+    const factory = createDefaultMidsceneAgentFactory(async () => ({
+      PlaywrightAgent: class {
+        constructor(rawPage: unknown, options: { generateReport: boolean }) {
+          constructedWith = { page: rawPage, generateReport: options.generateReport };
+        }
+        async aiAct() { return 'ok'; }
+        async destroy() {}
+      },
+    }));
+
+    const result = await executeMidsceneIntent({
+      page,
+      intent: 'Open details',
+      factory,
+      onAction: () => {},
+    });
+
+    assert.equal(result.summary, 'ok');
+    assert.deepEqual(constructedWith, { page, generateReport: false });
+  });
+
+  it('fails cleanly and restores MIDSCENE_RUN_DIR when @midscene/web is missing', async () => {
+    const previous = process.env.MIDSCENE_RUN_DIR;
+    const factory = createDefaultMidsceneAgentFactory(async () => {
+      throw Object.assign(new Error("Cannot find module '@midscene/web/playwright'"), {
+        code: 'ERR_MODULE_NOT_FOUND',
+      });
+    });
+
+    await assert.rejects(
+      executeMidsceneIntent({
+        page,
+        intent: 'Open details',
+        factory,
+        generateReport: true,
+        reportDirectory: '.idt/observations/run/midscene_run',
+        onAction: () => {},
+      }),
+      /Cannot find module '@midscene\/web\/playwright'/,
+    );
+    assert.equal(process.env.MIDSCENE_RUN_DIR, previous);
   });
 });
 

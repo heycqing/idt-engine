@@ -55,7 +55,7 @@ function fakeRuntime(suffix = ''): { runtime: ObserveRuntimeFactory; state: { ph
 }
 
 function tempRoot(): string {
-  return fs.mkdtempSync(path.join(os.tmpdir(), 'idt-observe-'));
+  return fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'idt-observe-')));
 }
 
 function factoryWithAction(

@@ -21,7 +21,11 @@ export function computeInputsDigest(
   config: Pick<IdtConfig, 'pageGlobs' | 'routerGlobs' | 'localeFiles'>,
 ): string {
   const root = path.resolve(projectRoot);
-  const patterns = [...config.pageGlobs, ...config.routerGlobs, ...config.localeFiles]
+  const patterns = [
+    ...config.pageGlobs,
+    ...(config.routerGlobs ?? []),
+    ...(config.localeFiles ?? []),
+  ]
     .map((pattern) => `${toPosixPath(root)}/${toPosixPath(pattern).replace(/^\.\//, '')}`);
   const relPaths = new Set<string>();
 

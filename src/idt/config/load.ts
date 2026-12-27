@@ -6,10 +6,10 @@ import ts from 'typescript';
 import {
   DEFAULT_DEFERRED_CONTAINERS,
   IdtConfigSchema,
-  type IdtConfig,
+  type ResolvedIdtConfig,
 } from '../schemas/config.schema.js';
 
-export const DEFAULT_IDT_CONFIG: IdtConfig = {
+export const DEFAULT_IDT_CONFIG: ResolvedIdtConfig = {
   pageGlobs: [
     'src/pages/**/*.{tsx,jsx,ts,js,vue}',
     'src/app/**/page.{tsx,jsx}',
@@ -29,7 +29,7 @@ export class IdtConfigError extends Error {
   }
 }
 
-export function loadIdtConfig(projectRoot: string): IdtConfig {
+export function loadIdtConfig(projectRoot: string): ResolvedIdtConfig {
   const configPath = path.resolve(projectRoot, 'idt.config.ts');
   if (!fs.existsSync(configPath)) {
     return DEFAULT_IDT_CONFIG;

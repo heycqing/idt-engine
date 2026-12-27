@@ -28,4 +28,5 @@ export const IdtConfigSchema = z.object({
   verifyWarningExceptions: z.array(VerifyWarningExceptionSchema).default([]),
 });
 
-export type IdtConfig = z.infer<typeof IdtConfigSchema>;
+export type IdtConfig = z.input<typeof IdtConfigSchema>;
+export type ResolvedIdtConfig = z.output<typeof IdtConfigSchema>;

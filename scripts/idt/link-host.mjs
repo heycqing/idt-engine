@@ -48,11 +48,18 @@ export function engineRootFromScript() {
   return path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 }
 
+function isWindowsStylePath(target) {
+  return /^[A-Za-z]:[\\/]|^\\\\/.test(target);
+}
+
 export function toPosixRelative(fromDir, toDir) {
-  const nativeRel = path.relative(fromDir, toDir);
-  const rel = nativeRel.split(path.sep).join('/');
+  const pathImpl = isWindowsStylePath(fromDir) || isWindowsStylePath(toDir)
+    ? path.win32
+    : path;
+  const nativeRel = pathImpl.relative(fromDir, toDir);
+  const rel = nativeRel.replace(/\\/g, '/');
   if (rel === '') return '.';
-  if (path.isAbsolute(nativeRel)) return rel;
+  if (pathImpl.isAbsolute(nativeRel)) return rel;
   return rel.startsWith('.') ? rel : `./${rel}`;
 }
 
@@ -265,7 +272,7 @@ export function linkHost(options) {
     throw Object.assign(new Error(`宿主没有 package.json：${hostRoot}`), { exitCode: 2 });
   }
   if (path.resolve(hostRoot) === path.resolve(engineRoot)) {
-    throw Object.assign(new Error('宿主就是引擎仓库。请传入宿主根目录，例如 pnpm idt:link -- --host D:\\宿主'), { exitCode: 2 });
+    throw Object.assign(new Error('宿主就是引擎仓库。请传入宿主根目录，例如 pnpm idt:link -- --host <宿主根目录>'), { exitCode: 2 });
   }
 
   const relToHost = path.relative(hostRoot, engineRoot);

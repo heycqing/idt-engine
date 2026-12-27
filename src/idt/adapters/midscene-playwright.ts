@@ -1,5 +1,7 @@
-import type { Page } from 'playwright';
-import { resolvePlaywrightRuntime } from '../core/playwright-runtime.js';
+import {
+  resolvePlaywrightRuntime,
+  type PlaywrightRuntime,
+} from '../core/playwright-runtime.js';
 
 export type MidsceneActionPhase = 'before' | 'after';
 
@@ -66,19 +68,46 @@ export function normalizeMidsceneAction(actionName: string): string {
   return SUPPORTED_ACTIONS.has(name) ? aliases[name] ?? name : name || 'unknown';
 }
 
-async function defaultFactory(
-  page: MidscenePage,
-  options: MidsceneAgentOptions,
-): Promise<MidsceneAgent> {
-  const { PlaywrightAgent } = await import('@midscene/web/playwright');
-  return new PlaywrightAgent(
-    page as Page,
-    options,
-  );
+export interface MidscenePlaywrightModule {
+  PlaywrightAgent: new (page: unknown, options: MidsceneAgentOptions) => MidsceneAgent;
 }
 
+export type MidsceneModuleLoader = () => Promise<MidscenePlaywrightModule>;
+
+const MIDSCENE_PLAYWRIGHT_MODULE = '@midscene/web/playwright';
+
+export async function loadMidscenePlaywrightModule(): Promise<MidscenePlaywrightModule> {
+  try {
+    const mod = (await import(MIDSCENE_PLAYWRIGHT_MODULE)) as Partial<MidscenePlaywrightModule>;
+    if (typeof mod?.PlaywrightAgent !== 'function') {
+      throw new Error('Loaded "@midscene/web/playwright" without a PlaywrightAgent export');
+    }
+    return mod as MidscenePlaywrightModule;
+  } catch (error) {
+    const code = (error as { code?: string } | null)?.code;
+    if (code === 'ERR_MODULE_NOT_FOUND' || code === 'MODULE_NOT_FOUND') {
+      throw new Error(
+        'Optional dependency "@midscene/web" is not installed; install "@midscene/web" and "playwright" to run live Midscene observation.',
+        { cause: error },
+      );
+    }
+    throw error;
+  }
+}
+
+export function createDefaultMidsceneAgentFactory(
+  loadModule: MidsceneModuleLoader = loadMidscenePlaywrightModule,
+): MidsceneAgentFactory {
+  return async (page: MidscenePage, options: MidsceneAgentOptions): Promise<MidsceneAgent> => {
+    const { PlaywrightAgent } = await loadModule();
+    return new PlaywrightAgent(page, options);
+  };
+}
+
+const defaultFactory: MidsceneAgentFactory = createDefaultMidsceneAgentFactory();
+
 /** Resolve the same Playwright peer that Midscene itself resolves. */
-export function resolveMidscenePlaywrightRuntime(): typeof import('playwright') {
+export function resolveMidscenePlaywrightRuntime(): PlaywrightRuntime {
   return resolvePlaywrightRuntime(process.cwd());
 }
 

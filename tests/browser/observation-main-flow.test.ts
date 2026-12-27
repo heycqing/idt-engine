@@ -5,13 +5,13 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import type { Page } from '@playwright/test';
-import { observe } from '../../../src/idt/core/observer.js';
-import { promote } from '../../../src/idt/core/promoter.js';
-import { runPlaywrightSpec } from '../../../src/idt/core/runner.js';
-import { writeProjectPlaywrightConfig } from '../../../src/idt/core/playwright-config.js';
-import type { IdtProject } from '../../../src/idt/config/projects.js';
-import type { ProjectTopology } from '../../../src/idt/schemas/topology.schema.js';
-import type { MidsceneAgentFactory } from '../../../src/idt/adapters/midscene-playwright.js';
+import { observe } from '../../src/idt/core/observer.js';
+import { promote } from '../../src/idt/core/promoter.js';
+import { runPlaywrightSpec } from '../../src/idt/core/runner.js';
+import { writeProjectPlaywrightConfig } from '../../src/idt/core/playwright-config.js';
+import type { IdtProject } from '../../src/idt/config/projects.js';
+import type { ProjectTopology } from '../../src/idt/schemas/topology.schema.js';
+import type { MidsceneAgentFactory } from '../../src/idt/adapters/midscene-playwright.js';
 
 function topology(): ProjectTopology {
   return {
@@ -49,7 +49,12 @@ describe('IDT observe → promote → deterministic Playwright main flow', () =>
       }
     });
     const baseUrl = await listen(server);
-    const projectRoot = fs.mkdtempSync(path.resolve(process.cwd(), '..', '.idt-observe-main-flow-'));
+    const projectRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'idt-observe-main-flow-'));
+    const repoNodeModules = path.resolve(process.cwd(), 'node_modules');
+    const linkedNodeModules = path.join(projectRoot, 'node_modules');
+    if (fs.existsSync(repoNodeModules)) {
+      fs.symlinkSync(repoNodeModules, linkedNodeModules, 'junction');
+    }
     const previousBaseUrl = process.env.IDT_BASE_URL;
     process.env.IDT_BASE_URL = baseUrl;
 
@@ -84,7 +89,7 @@ describe('IDT observe → promote → deterministic Playwright main flow', () =>
         topology: graph, router: { mode: 'history', base: '/' },
       });
       const initialSpec = fs.readFileSync(promoted.specPath, 'utf8');
-      const secondEmit = await import('../../../src/idt/core/emitter.js').then(({ emitSpec }) =>
+      const secondEmit = await import('../../src/idt/core/emitter.js').then(({ emitSpec }) =>
         emitSpec(JSON.parse(fs.readFileSync(promoted.irPath, 'utf8')), { mode: 'history', base: '/' }),
       );
       assert.equal(secondEmit, initialSpec);
@@ -104,6 +109,9 @@ describe('IDT observe → promote → deterministic Playwright main flow', () =>
       if (previousBaseUrl === undefined) delete process.env.IDT_BASE_URL;
       else process.env.IDT_BASE_URL = previousBaseUrl;
       await new Promise<void>((resolve) => server.close(() => resolve()));
+      if (fs.existsSync(linkedNodeModules)) {
+        fs.unlinkSync(linkedNodeModules);
+      }
       fs.rmSync(projectRoot, { recursive: true, force: true });
     }
   });

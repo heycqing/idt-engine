@@ -1,7 +1,7 @@
 import path from 'node:path';
 
 export function toPosixPath(filePath: string): string {
-  return filePath.split(path.sep).join('/');
+  return filePath.replace(/\\/g, '/');
 }
 
 export function toRoutePattern(projectRoot: string, filePath: string): string | null {
