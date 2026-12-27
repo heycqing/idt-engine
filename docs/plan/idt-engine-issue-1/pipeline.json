@@ -7,7 +7,7 @@
   "contract_version": "v1.0",
   "tier": "STANDARD_TRACK",
   "tier_reason": "不符合 spec-tiering-v1 轻量道全部三条准入条件：预计工作量远超半天，涉及 IdtConfig / IR / ObservePage / Healer 接口与 Schema 契约变更，且触碰核心引擎编译、观测与自愈模块。",
-  "state": "AWAITING_HUMAN_GATE3",
+  "state": "COMPLETED",
   "branch": "heycqing/idt-engine-issue1-spec",
   "code_revision": "ed2001e5464e4f55fe0eaae0a70f8d2673afb43a",
   "rework_round": 1,
@@ -20,7 +20,7 @@
     "playwright_version": "1.64.0",
     "chromium_version": "156.0.8078.4"
   },
-  "current_owner": "人类决策者（待 Gate 3 终审）",
+  "current_owner": "需求契约Bot (COMPLETED)",
   "file_ownership": {
     "gate2_owner": "CqingCodeBot",
     "gate2_modified_files": [
@@ -421,12 +421,41 @@
     }
   ],
   "unresolved": [],
-  "owner_decision": {
+  "gate1_owner_decision": {
     "gate": "Gate 1",
     "verdict": "APPROVED",
     "raw_instruction": "Orca Item 3 (event e33, 2026-12-27T13:44:05+08:00): OQ-1 分期推进——本期仅做 Phase 1（基线止血 + 跨平台 + 观测自愈统一 + 仓内文档），Phase 2 移出本期范围；OQ-2 @midscene/web 与 playwright 在 package.json 中声明为 optionalDependencies 并做类型与接口边界隔离；OQ-3 tests/unit/core/observation-main-flow.test.ts 迁出单元测试目录并入独立浏览器测试命令（保持 CI 单测不启浏览器）；OQ-4 自愈采用「DOM 结构邻近度评分 + 否定词冲突护栏 + 低置信度人工确认」，pathfinder.ts 属 Phase 2 本期不动；OQ-5 & Gate 1：「批准 Gate 1 并转交编码（仓外知识库暂由我自行同步）」。",
     "decided_at": "2026-12-27T13:44:05+08:00"
   },
+  "owner_decision": {
+    "gate": "Gate 3",
+    "verdict": "APPROVED",
+    "task_id": "TASK-IDT-ENGINE-ISSUE-1",
+    "contract_version": "v1.0",
+    "code_revision": "ed2001e5464e4f55fe0eaae0a70f8d2673afb43a",
+    "decided_at": "2026-12-27T14:43:03+08:00",
+    "raw_instruction": "Orca Item #8 (event e90, 2026-12-27T14:43:03+08:00): 1) 是否批准 idt-engine Phase 1 通过 Gate 3 终审并正式收口为已完成? → 批准通过 Gate 3，账本正式收口为 COMPLETED; 2) 本轮复测在 macOS 完成，是否接受合入后在 CI 或 Windows 补跑实机验证? → 接受：以合入后 CI 或 Windows 环境补充验证; 3) 新增两项可选依赖使 pnpm-lock.yaml 增加约三千行解析记录，是否接受? → 接受该锁文件变更; 4) 工作区未跟踪的证据目录中第1轮失败日志含本机路径，合入前如何处理? → 仅保留为本地归档，不直接提交至主分支; 5) Gate 3 若通过，是否同步授权将特性分支合并或推送至远程? → 批准合并到主分支并推送远程"
+  },
+  "owner_decisions": [
+    {
+      "gate": "Gate 1",
+      "verdict": "APPROVED",
+      "task_id": "TASK-IDT-ENGINE-ISSUE-1",
+      "contract_version": "v1.0",
+      "code_revision": "e7e577941a5bd0d5e65960ba880175bfcc82551a",
+      "decided_at": "2026-12-27T13:44:05+08:00",
+      "raw_instruction": "Orca Item 3 (event e33, 2026-12-27T13:44:05+08:00): OQ-1 分期推进——本期仅做 Phase 1（基线止血 + 跨平台 + 观测自愈统一 + 仓内文档），Phase 2 移出本期范围；OQ-2 @midscene/web 与 playwright 在 package.json 中声明为 optionalDependencies 并做类型与接口边界隔离；OQ-3 tests/unit/core/observation-main-flow.test.ts 迁出单元测试目录并入独立浏览器测试命令（保持 CI 单测不启浏览器）；OQ-4 自愈采用「DOM 结构邻近度评分 + 否定词冲突护栏 + 低置信度人工确认」，pathfinder.ts 属 Phase 2 本期不动；OQ-5 & Gate 1：「批准 Gate 1 并转交编码（仓外知识库暂由我自行同步）」。"
+    },
+    {
+      "gate": "Gate 3",
+      "verdict": "APPROVED",
+      "task_id": "TASK-IDT-ENGINE-ISSUE-1",
+      "contract_version": "v1.0",
+      "code_revision": "ed2001e5464e4f55fe0eaae0a70f8d2673afb43a",
+      "decided_at": "2026-12-27T14:43:03+08:00",
+      "raw_instruction": "Orca Item #8 (event e90, 2026-12-27T14:43:03+08:00): 1) 是否批准 idt-engine Phase 1 通过 Gate 3 终审并正式收口为已完成? → 批准通过 Gate 3，账本正式收口为 COMPLETED; 2) 本轮复测在 macOS 完成，是否接受合入后在 CI 或 Windows 补跑实机验证? → 接受：以合入后 CI 或 Windows 环境补充验证; 3) 新增两项可选依赖使 pnpm-lock.yaml 增加约三千行解析记录，是否接受? → 接受该锁文件变更; 4) 工作区未跟踪的证据目录中第1轮失败日志含本机路径，合入前如何处理? → 仅保留为本地归档，不直接提交至主分支; 5) Gate 3 若通过，是否同步授权将特性分支合并或推送至远程? → 批准合并到主分支并推送远程"
+    }
+  ],
   "events": [
     {
       "event_id": "EVT-1",
@@ -626,6 +655,31 @@
         }
       },
       "summary": "bot:证据审查Bot 已完成 Gate 3 独立只读审查并出具结论 SUPPORTED（msg_8a8fc001e4fc，审查目标 ed2001e5464e4f55fe0eaae0a70f8d2673afb43a / reviewed_head 7c18e3108c15a21eda51a983e3b2787e482f96b6），AC-1~AC-6 全域闭环。账本 state 推进至 AWAITING_HUMAN_GATE3，current_owner 设为 人类决策者（待 Gate 3 终审），等待人类针对具体版本下达终审批准原文。"
+    },
+    {
+      "event_id": "EVT-9",
+      "timestamp": "2026-12-27T14:43:30+08:00",
+      "actor": "需求契约Bot",
+      "action": "GATE3_HUMAN_APPROVED_COMPLETED",
+      "protocol_version": "v1.4",
+      "protocol_sha256": "f07dd6c0539e8016317d9eedeb0b268d265c65791bea3384beda5bdc4451e9e1",
+      "task_id": "TASK-IDT-ENGINE-ISSUE-1",
+      "contract_version": "v1.0",
+      "code_revision": "ed2001e5464e4f55fe0eaae0a70f8d2673afb43a",
+      "source_event": "Orca Item #8 event e90 (2026-12-27T14:43:03+08:00)",
+      "owner_decisions_summary": [
+        "1) 批准 idt-engine Phase 1 通过 Gate 3 终审，账本正式收口为 COMPLETED",
+        "2) 接受以合入后 CI 或 Windows 环境补充实机验证",
+        "3) 接受 pnpm-lock.yaml 新增约三千行可选依赖解析记录",
+        "4) docs/plan/idt-engine-issue-1/evidence/ 仅保留为本地归档，不直接提交至主分支",
+        "5) 批准将特性分支 heycqing/idt-engine-issue1-spec 合并到主分支 main 并推送远程"
+      ],
+      "owner_raw_instruction": "Orca Item #8 (event e90, 2026-12-27T14:43:03+08:00): 1) 是否批准 idt-engine Phase 1 通过 Gate 3 终审并正式收口为已完成? → 批准通过 Gate 3，账本正式收口为 COMPLETED; 2) 本轮复测在 macOS 完成，是否接受合入后在 CI 或 Windows 补跑实机验证? → 接受：以合入后 CI 或 Windows 环境补充验证; 3) 新增两项可选依赖使 pnpm-lock.yaml 增加约三千行解析记录，是否接受? → 接受该锁文件变更; 4) 工作区未跟踪的证据目录中第1轮失败日志含本机路径，合入前如何处理? → 仅保留为本地归档，不直接提交至主分支; 5) Gate 3 若通过，是否同步授权将特性分支合并或推送至远程? → 批准合并到主分支并推送远程",
+      "follow_up_handoff": {
+        "target": "bot:提交整理Bot",
+        "instructions": "将特性分支 heycqing/idt-engine-issue1-spec 合并至 main 并推送远程；保持 docs/plan/idt-engine-issue-1/evidence/ 仅作为本地归档，不提交至主分支。"
+      },
+      "summary": "人类决策者（heycqing）已于 Orca Item #8 (event e90, 2026-12-27T14:43:03+08:00) 正式批准 Gate 3 并授权合入主分支与推送远程。账本 state 正式封板为 COMPLETED，current_owner 设为 需求契约Bot (COMPLETED)，后续交由 bot:提交整理Bot 执行合入与推送。"
     }
   ]
 }
