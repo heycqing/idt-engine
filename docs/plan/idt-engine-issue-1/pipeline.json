@@ -1,0 +1,315 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schema_version": "v1.4.0",
+  "protocol_version": "v1.4",
+  "protocol_sha256": "f07dd6c0539e8016317d9eedeb0b268d265c65791bea3384beda5bdc4451e9e1",
+  "task_id": "TASK-IDT-ENGINE-ISSUE-1",
+  "contract_version": "v1.0",
+  "tier": "STANDARD_TRACK",
+  "tier_reason": "不符合 spec-tiering-v1 轻量道全部三条准入条件：预计工作量远超半天，涉及 IdtConfig / IR / ObservePage / Healer 接口与 Schema 契约变更，且触碰核心引擎编译、观测与自愈模块。",
+  "state": "REQUIREMENTS_APPROVED",
+  "branch": "heycqing/idt-engine-issue1-spec",
+  "code_revision": "e7e577941a5bd0d5e65960ba880175bfcc82551a",
+  "environment": {
+    "os": "darwin (macOS arm64)",
+    "node_runtime": "tsx / Node.js",
+    "package_manager": "pnpm",
+    "codegraph_indexed": false,
+    "playwright_browsers_installed": false
+  },
+  "current_owner": "CqingCodeBot",
+  "approved_scope": {
+    "phase": "Phase 1",
+    "included": [
+      "P1-1 工程基线自足与跨平台修复（IdtConfig z.input/z.infer、observer.ts 空值守卫、@midscene/web 与 playwright 声明为 optionalDependencies 并做类型/接口隔离、observation-main-flow.test.ts 迁出 tests/unit/ 并入独立浏览器测试命令、toPosixPath/tmpdir realpath/link-host 跨平台修复）",
+      "P1-2 观测与自愈通道统一（healer.ts 接入 dom-observe.ts DOM 直取通道并保留 ariaSnapshot 回退、支持 role: 'text' 与 domDelta/appearedSelector 自愈、采用 DOM 结构邻近度评分 + 否定词冲突护栏 + 低置信度人工确认）",
+      "P1-3 仓内文档与规则边界同步（README.md 与仓内设计边界对齐）"
+    ],
+    "excluded": [
+      "Phase 2 全部特性延后至后续独立任务（WS+Protobuf 断言、多触发 Stage、同 URL 状态机、pathfinder.ts 语序修复、SSOT 契约联动与 Trace 反哺）",
+      "仓外知识库目录同步（由人类自行同步）",
+      "禁止触碰 src/idt/core/pathfinder.ts、PHASE1-TASK.md~PHASE5-TASK.md 及 tests/unit/core/fixtures/"
+    ]
+  },
+  "state_machine": {
+    "valid_states": [
+      "REQUIREMENTS_PROPOSED",
+      "REQUIREMENTS_APPROVED",
+      "IMPLEMENTING",
+      "READY_FOR_TEST",
+      "READY_FOR_REVIEW",
+      "AWAITING_HUMAN_GATE3",
+      "COMPLETED",
+      "BLOCKED",
+      "INSUFFICIENT"
+    ],
+    "transition_guards": {
+      "REQUIREMENTS_APPROVED": "人类必须明确批准 Gate 1 并裁定 docs/plan/idt-engine-issue-1/requirements.md 第九节 Open Questions",
+      "READY_FOR_REVIEW": "All STATE_LOGIC criteria must pass UNIT_TEST; any activated VISUAL_LAYOUT criteria must have BROWSER_GEOMETRY + MULTIMODAL_VISUAL evidence; all FLOW_REGRESSION criteria must have E2E_REGRESSION evidence; unresolved_gaps must be empty"
+    }
+  },
+  "acceptance_criteria": [
+    {
+      "id": "AC-1",
+      "domain": "STATE_LOGIC",
+      "description": "独立仓类型与配置契约自足闭环：修复 IdtConfig (z.input vs z.infer)、observer.ts 可选方法空值守卫及 @midscene/web/playwright 可选依赖声明/隔离后，pnpm exec tsc --noEmit 退出码为 0",
+      "required_evidence_type": "UNIT_TEST",
+      "verification_state": {
+        "unit_test_status": "PENDING",
+        "visual_status": "NOT_REQUIRED",
+        "e2e_regression_status": "NOT_REQUIRED"
+      },
+      "status": "PENDING"
+    },
+    {
+      "id": "AC-2",
+      "domain": "STATE_LOGIC",
+      "description": "全量无浏览器单元测试跨平台全绿：修复 toPosixPath、macOS tmpdir realpath、link-host.test.ts 跨平台路径及可选依赖测试后，pnpm test:idt 在 Windows 与 POSIX 上退出码为 0",
+      "required_evidence_type": "UNIT_TEST",
+      "verification_state": {
+        "unit_test_status": "PENDING",
+        "visual_status": "NOT_REQUIRED",
+        "e2e_regression_status": "NOT_REQUIRED"
+      },
+      "status": "PENDING"
+    },
+    {
+      "id": "AC-3",
+      "domain": "STATE_LOGIC",
+      "description": "统一观测与自愈通道逻辑：healer.ts 接入 dom-observe.ts DOM 直取通道（保留 ariaSnapshot 回退），支持 role: 'text' 与 domDelta（含 appearedSelector）自愈，并采用 DOM 结构邻近度评分 + 否定词冲突护栏 + 低置信度人工确认策略",
+      "required_evidence_type": "UNIT_TEST",
+      "verification_state": {
+        "unit_test_status": "PENDING",
+        "visual_status": "NOT_REQUIRED",
+        "e2e_regression_status": "NOT_REQUIRED"
+      },
+      "status": "PENDING"
+    },
+    {
+      "id": "AC-4",
+      "domain": "STATE_LOGIC",
+      "description": "可选适配器隔离与安全守卫：@midscene/web 与 playwright 在 package.json 声明为 optionalDependencies 并完成类型/接口边界隔离；不依赖真实 Midscene API Key 或本地浏览器，适配器归一化、动作守卫与网络安全校验单测全部独立通过",
+      "required_evidence_type": "UNIT_TEST",
+      "verification_state": {
+        "unit_test_status": "PENDING",
+        "visual_status": "NOT_REQUIRED",
+        "e2e_regression_status": "NOT_REQUIRED"
+      },
+      "status": "PENDING"
+    },
+    {
+      "id": "AC-VISUAL-APPLICABILITY",
+      "domain": "VISUAL_LAYOUT",
+      "description": "适用性边界声明：本任务为 CLI / 静态分析 / 编译与测试驱动引擎改造，无前端组件二维空间排版与样式改动，按 v1.4 标为 NOT_APPLICABLE；若后续实际 Git Diff 触及视图或样式文件，则由 check-verification-domain.mjs 强制激活 BROWSER_GEOMETRY+MULTIMODAL_VISUAL",
+      "required_evidence_type": "NOT_APPLICABLE",
+      "verification_state": {
+        "unit_test_status": "NOT_REQUIRED",
+        "visual_status": "NOT_REQUIRED",
+        "e2e_regression_status": "NOT_REQUIRED"
+      },
+      "status": "NOT_APPLICABLE"
+    },
+    {
+      "id": "AC-5",
+      "domain": "FLOW_REGRESSION",
+      "description": "浏览器观测与 DOM 直取端到端回归：将 observation-main-flow.test.ts 迁出 tests/unit/ 并入独立浏览器测试命令（与 run-browser-tests.ts 协同），在安装浏览器的环境中跑通 observe -> promote -> emitSpec -> Playwright 三次确定性回放 -> 篡改失败 -> 恢复通过及 Chromium DOM 直取测试，退出码为 0",
+      "required_evidence_type": "E2E_REGRESSION",
+      "impacted_e2e_specs": [
+        "tests/browser/observation-main-flow.test.ts",
+        "scripts/idt/run-browser-tests.ts"
+      ],
+      "verification_state": {
+        "unit_test_status": "NOT_REQUIRED",
+        "visual_status": "NOT_REQUIRED",
+        "e2e_regression_status": "PENDING"
+      },
+      "status": "PENDING_E2E_REGRESSION"
+    },
+    {
+      "id": "AC-6",
+      "domain": "FLOW_REGRESSION",
+      "description": "既有确定性生成夹具与 CLI 子命令契约回归：tests/unit/core/fixtures/ 产出的 spec 逐字节一致且 sync/emit/verify/probe/heal CLI 子命令回归通过",
+      "required_evidence_type": "E2E_REGRESSION",
+      "impacted_e2e_specs": [
+        "tests/unit/core/emitter.test.ts",
+        "tests/unit/core/verify-cli.test.ts"
+      ],
+      "verification_state": {
+        "unit_test_status": "NOT_REQUIRED",
+        "visual_status": "NOT_REQUIRED",
+        "e2e_regression_status": "PENDING"
+      },
+      "status": "PENDING_E2E_REGRESSION"
+    }
+  ],
+  "unresolved_gaps": [
+    {
+      "id": "GAP-1",
+      "target_ac": "AC-5",
+      "domain": "FLOW_REGRESSION",
+      "declared_by": "需求契约Bot",
+      "reason": "当前无浏览器环境（Chromium headless shell 未安装）且 observation-main-flow.test.ts 与 run-browser-tests.ts 需在 Gate 3 前置由独立浏览器环境执行端到端验证",
+      "assignee": "bot:跨端测试Bot",
+      "resolved": false
+    },
+    {
+      "id": "GAP-2",
+      "target_ac": "AC-6",
+      "domain": "FLOW_REGRESSION",
+      "declared_by": "需求契约Bot",
+      "reason": "需在 Gate 3 前置核验既有确定性夹具及受本次 Diff 影响的 CLI/浏览器端到端回归集",
+      "assignee": "bot:跨端测试Bot",
+      "resolved": false
+    }
+  ],
+  "evidence": [
+    {
+      "gate": "Gate 1 Baseline",
+      "type": "READ_ONLY_AUDIT",
+      "status": "OBSERVED",
+      "commands": [
+        {
+          "command": "pnpm exec tsc --noEmit",
+          "exit_code": 2,
+          "summary": "25 errors in 5 files (idt.config.ts: 1, src/idt/adapters/midscene-playwright.ts: 1, src/idt/core/observer.ts: 2, tests/unit/config/projects.test.ts: 20, tests/unit/core/ir-compiler.test.ts: 1)"
+        },
+        {
+          "command": "pnpm test:idt",
+          "exit_code": 1,
+          "summary": "58 suites, 545 tests: 529 pass, 16 fail (3 original: midscene-playwright, playwright-runtime, observation-main-flow; 13 cross-platform POSIX/macOS: observer tmpdir realpath x1, link-host Windows paths x11, path.test.ts toPosixPath x1)"
+        },
+        {
+          "command": "pnpm test:browser",
+          "exit_code": 1,
+          "summary": "1 suite, 6 cancelled, hook error: Playwright Chromium headless shell binary not installed"
+        }
+      ],
+      "commit": "e7e577941a5bd0d5e65960ba880175bfcc82551a",
+      "covered_ac_ids": []
+    },
+    {
+      "gate": "Gate 2",
+      "type": "UNIT_TEST_AND_TYPE_CHECK",
+      "status": "PENDING",
+      "command": "pnpm exec tsc --noEmit && pnpm test:idt",
+      "commit": null,
+      "summary": "",
+      "dev_visual_precheck": {
+        "performed": false,
+        "notes": "本任务不涉及前端视觉布局 UI 改动（VISUAL_LAYOUT 标为 NOT_APPLICABLE）"
+      },
+      "covered_ac_ids": [
+        "AC-1",
+        "AC-2",
+        "AC-3",
+        "AC-4"
+      ]
+    },
+    {
+      "gate": "Gate 3",
+      "type": "FLOW_REGRESSION",
+      "status": "PENDING",
+      "visual_command": null,
+      "regression_command": "pnpm test:browser && pnpm test:idt",
+      "commit": null,
+      "summary": "",
+      "redecheck_metrics": null,
+      "vlm_visual_review": null,
+      "impacted_e2e_specs": [],
+      "covered_ac_ids": [
+        "AC-5",
+        "AC-6"
+      ],
+      "artifacts": []
+    }
+  ],
+  "open_questions": [
+    {
+      "id": "OQ-1",
+      "status": "RESOLVED",
+      "question": "本期交付范围是仅做 Phase 1（基线止血 + 跨平台修复 + 统一观测/自愈通道 + 仓内文档同步），还是全量包含 Phase 2（WS+Protobuf 断言、多触发 Stage、同 URL 状态机、pathfinder 语序修复、SSOT 契约联动与 Trace 诊断反哺）？",
+      "resolution": "分期推进——本期仅做 Phase 1（基线止血 + 跨平台 + 观测自愈统一 + 仓内文档）；Phase 2（WS+Protobuf、多触发 Stage、同 URL 状态机、pathfinder 语序修复、SSOT 契约联动与 Trace 反哺）明确移出本期范围，延后至后续独立任务。"
+    },
+    {
+      "id": "OQ-2",
+      "status": "RESOLVED",
+      "question": "@midscene/web 与 playwright 依赖在 package.json 中是声明为 optionalDependencies 并配合模块边界隔离，还是直接纳入 dependencies/devDependencies？",
+      "resolution": "@midscene/web 与 playwright 在 package.json 中声明为 optionalDependencies，并做类型与接口边界隔离。"
+    },
+    {
+      "id": "OQ-3",
+      "status": "RESOLVED",
+      "question": "tests/unit/core/observation-main-flow.test.ts 是迁出 tests/unit/ 并入 pnpm test:browser（严格保持 CI 单测不启动浏览器的约定），还是在单测中改为注入 mock runtime？",
+      "resolution": "tests/unit/core/observation-main-flow.test.ts 迁出单元测试目录，并入独立浏览器测试命令（保持 CI 单测不启浏览器）。"
+    },
+    {
+      "id": "OQ-4",
+      "status": "RESOLVED",
+      "question": "healer.ts 自愈算法改进是采用「DOM 结构邻近度 + 否定词冲突护栏 + 置信不足人工确认」策略，且若纳入 pathfinder.ts 修复是否允许引入前置/目标页结构化消歧？",
+      "resolution": "采用「DOM 结构邻近度评分 + 否定词冲突护栏 + 低置信度人工确认」；pathfinder.ts 属 Phase 2，本期不动。"
+    },
+    {
+      "id": "OQ-5",
+      "status": "RESOLVED",
+      "question": "README.md 提及的外部知识库规范文档（仓库外独立目录）由人类另行同步，还是在后续 Gate 授权其他角色同步？",
+      "resolution": "批准 Gate 1 并转交编码（仓外知识库暂由人类自行同步）。"
+    }
+  ],
+  "unresolved": [],
+  "owner_decision": {
+    "gate": "Gate 1",
+    "verdict": "APPROVED",
+    "raw_instruction": "Orca Item 3 (event e33, 2026-12-27T13:44:05+08:00): OQ-1 分期推进——本期仅做 Phase 1（基线止血 + 跨平台 + 观测自愈统一 + 仓内文档），Phase 2 移出本期范围；OQ-2 @midscene/web 与 playwright 在 package.json 中声明为 optionalDependencies 并做类型与接口边界隔离；OQ-3 tests/unit/core/observation-main-flow.test.ts 迁出单元测试目录并入独立浏览器测试命令（保持 CI 单测不启浏览器）；OQ-4 自愈采用「DOM 结构邻近度评分 + 否定词冲突护栏 + 低置信度人工确认」，pathfinder.ts 属 Phase 2 本期不动；OQ-5 & Gate 1：「批准 Gate 1 并转交编码（仓外知识库暂由我自行同步）」。",
+    "decided_at": "2026-12-27T13:44:05+08:00"
+  },
+  "events": [
+    {
+      "event_id": "EVT-1",
+      "timestamp": "2026-12-27T13:36:00+08:00",
+      "actor": "需求契约Bot",
+      "action": "PROTOCOL_CONFIRMATION_AND_GATE1_DRAFT",
+      "protocol_version": "v1.4",
+      "protocol_sha256": "f07dd6c0539e8016317d9eedeb0b268d265c65791bea3384beda5bdc4451e9e1",
+      "role_confirmations": {
+        "需求契约Bot": {
+          "status": "CONFIRMED",
+          "protocol_version": "v1.4",
+          "protocol_sha256": "f07dd6c0539e8016317d9eedeb0b268d265c65791bea3384beda5bdc4451e9e1",
+          "owned_artifacts": [
+            "docs/plan/idt-engine-issue-1/requirements.md",
+            "docs/plan/idt-engine-issue-1/pipeline.json"
+          ],
+          "next_blocked_gate": "Gate 1 人类批准（禁止自行标为 APPROVED 或推进至 Gate 2）"
+        },
+        "CqingCodeBot": {
+          "status": "PENDING_HANDOFF",
+          "protocol_version": "v1.4",
+          "protocol_sha256": null
+        },
+        "跨端测试Bot": {
+          "status": "PENDING_HANDOFF",
+          "protocol_version": "v1.4",
+          "protocol_sha256": null
+        },
+        "证据审查Bot": {
+          "status": "PENDING_HANDOFF",
+          "protocol_version": "v1.4",
+          "protocol_sha256": null
+        }
+      },
+      "summary": "已完成 Issue #1 全局架构与代码基线只读调研，起草 Gate 1 需求契约草案（PROPOSED）及初始任务账本（REQUIREMENTS_PROPOSED）。"
+    },
+    {
+      "event_id": "EVT-2",
+      "timestamp": "2026-12-27T13:46:00+08:00",
+      "actor": "需求契约Bot",
+      "action": "GATE1_HUMAN_APPROVED",
+      "protocol_version": "v1.4",
+      "protocol_sha256": "f07dd6c0539e8016317d9eedeb0b268d265c65791bea3384beda5bdc4451e9e1",
+      "source_event": "Orca Item #3 event e33 (2026-12-27T13:44:05+08:00)",
+      "owner_raw_instruction": "批准 Gate 1 并转交编码（仓外知识库暂由我自行同步）",
+      "handoff_target": "bot:CqingCodeBot",
+      "summary": "人类已于 Orca Item #3 (event e33) 裁定全部 5 项 Open Questions 并批准 Gate 1。已定稿 requirements.md 与 pipeline.json（state 推进至 REQUIREMENTS_APPROVED，current_owner 转交 CqingCodeBot），准备交接编码实现 Phase 1。"
+    }
+  ]
+}
