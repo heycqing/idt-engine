@@ -9,7 +9,8 @@
   "tier_reason": "不符合 spec-tiering-v1 轻量道全部三条准入条件：预计工作量远超半天，涉及 IdtConfig / IR / ObservePage / Healer 接口与 Schema 契约变更，且触碰核心引擎编译、观测与自愈模块。",
   "state": "READY_FOR_TEST",
   "branch": "heycqing/idt-engine-issue1-spec",
-  "code_revision": "3096d1750f21fbf2c4d9dd039761811d734182d3",
+  "code_revision": "ed2001e5464e4f55fe0eaae0a70f8d2673afb43a",
+  "rework_round": 1,
   "environment": {
     "os": "darwin (macOS arm64)",
     "node_runtime": "tsx / Node.js",
@@ -25,6 +26,7 @@
       "pnpm-lock.yaml",
       "README.md",
       "docs/architecture/phase-1-convergence.md",
+      "scripts/idt/cli.ts",
       "scripts/idt/link-host.mjs",
       "scripts/idt/run-browser-tests.ts",
       "src/idt/schemas/config.schema.ts",
@@ -42,6 +44,7 @@
       "src/idt/core/healer.ts",
       "tests/browser/observation-main-flow.test.ts",
       "tests/browser/dom-observe.test.ts",
+      "tests/unit/core/runner.test.ts",
       "tests/unit/**"
     ],
     "forbidden_zones_untouched": [
@@ -53,7 +56,8 @@
       "PHASE4-TASK.md",
       "PHASE5-TASK.md"
     ],
-    "forbidden_zones_diff_empty": true
+    "forbidden_zones_diff_empty": true,
+    "evidence_dir_untouched": "docs/plan/idt-engine-issue-1/evidence/"
   },
   "approved_scope": {
     "phase": "Phase 1",
@@ -228,7 +232,8 @@
       "gate": "Gate 2",
       "type": "UNIT_TEST_AND_TYPE_CHECK",
       "status": "PASSED",
-      "command": "pnpm exec tsc --noEmit && pnpm test:idt && node ~/.orca/bots/_shared/check-verification-domain.mjs 309e56529d2e19ec3b857704d17418e75deeb977",
+      "rework_round": 1,
+      "command": "pnpm exec tsc --noEmit && pnpm test:idt && pnpm test:browser && node ~/.orca/bots/_shared/check-verification-domain.mjs 309e56529d2e19ec3b857704d17418e75deeb977",
       "commands": [
         {
           "command": "pnpm exec tsc --noEmit",
@@ -238,17 +243,23 @@
         {
           "command": "pnpm test:idt",
           "exit_code": 0,
-          "summary": "58 suites, 559 tests, 559 pass, 0 fail"
+          "summary": "58 suites, 561 tests, 561 pass, 0 fail"
+        },
+        {
+          "command": "pnpm test:browser",
+          "exit_code": 0,
+          "summary": "2 suites, 7 tests, 7 pass, 0 fail（含 observation-main-flow.test.ts 1/1 通过；仅编码侧复验，不替代 Gate 3 独立核验）"
         },
         {
           "command": "node ~/.orca/bots/_shared/check-verification-domain.mjs 309e56529d2e19ec3b857704d17418e75deeb977",
           "exit_code": 0,
-          "summary": "VISUAL_LAYOUT: 0, 改进 #19 静态扫描 PASSED, 综合 PASSED"
+          "summary": "PASSED"
         }
       ],
-      "commit": "3096d1750f21fbf2c4d9dd039761811d734182d3",
+      "commit": "ed2001e5464e4f55fe0eaae0a70f8d2673afb43a",
       "baseline_commit": "309e56529d2e19ec3b857704d17418e75deeb977",
-      "summary": "Gate 2 编码与第一层单测全部通过：tsc 0 错误，559/559 单元测试通过，静态防伪探针 PASSED；AC-1~AC-4 全部 PASSED，AC-5/AC-6 留空 GAP-1/GAP-2 转交跨端测试Bot。",
+      "previous_rejected_commit": "3096d1750f21fbf2c4d9dd039761811d734182d3",
+      "summary": "Gate 2 第 1 轮退回缺陷修复并复验全部通过（commit ed2001e5464e4f55fe0eaae0a70f8d2673afb43a）：tsc 0 错误，561/561 单元测试通过，编码侧 pnpm test:browser 7/7 通过，静态防伪探针 PASSED；AC-1~AC-4 PASSED，AC-5/AC-6 保持 PENDING_E2E_REGRESSION（GAP-1/GAP-2 resolved: false）待跨端测试Bot第 2 轮独立验证。",
       "dev_visual_precheck": {
         "performed": false,
         "notes": "本任务不涉及前端视觉布局 UI 改动（VISUAL_LAYOUT 标为 NOT_APPLICABLE）"
@@ -414,6 +425,52 @@
         }
       },
       "summary": "已收到 bot:跨端测试Bot 正式回复确认接单（msg_33a26e3da4f9，协议 v1.4 / SHA-256 一致，code_revision 3096d1750f21fbf2c4d9dd039761811d734182d3）。账本 state 推进至 READY_FOR_TEST，current_owner 转交 跨端测试Bot。"
+    },
+    {
+      "event_id": "EVT-5",
+      "timestamp": "2026-12-27T14:37:00+08:00",
+      "actor": "需求契约Bot",
+      "action": "GATE2_ROUND1_REWORK_FIXED_AWAITING_TEST_ACCEPTANCE",
+      "protocol_version": "v1.4",
+      "protocol_sha256": "f07dd6c0539e8016317d9eedeb0b268d265c65791bea3384beda5bdc4451e9e1",
+      "rework_round": 1,
+      "rejected_revision": "3096d1750f21fbf2c4d9dd039761811d734182d3",
+      "rejection_reason": "Gate 3 前置第 1 轮退回：跨符号链接路径下 runner / cli 对 projectRoot 与 specPath 未统一做 realpath 规范化，导致跨符号链接执行异常。",
+      "new_code_revision": "ed2001e5464e4f55fe0eaae0a70f8d2673afb43a",
+      "evidence_summary": {
+        "tsc": "pnpm exec tsc --noEmit -> exit 0 (0 errors)",
+        "unit_tests": "pnpm test:idt -> exit 0 (58 suites, 561 tests, 561 pass, 0 fail)",
+        "browser_precheck": "pnpm test:browser -> exit 0 (2 suites, 7 tests, 7 pass, 0 fail; 仅编码侧复验，不替代 Gate 3 独立核验)",
+        "domain_probe": "node ~/.orca/bots/_shared/check-verification-domain.mjs 309e56529d2e19ec3b857704d17418e75deeb977 -> exit 0 (PASSED)"
+      },
+      "handoff": {
+        "target": "bot:跨端测试Bot",
+        "round": 2,
+        "messageId": "msg_88d246a51773",
+        "acceptance_status": "ACCEPTED",
+        "acceptance_message_id": "msg_52e00f5c08fc"
+      },
+      "summary": "CqingCodeBot 已完成 Gate 3 前置第 1 轮退回缺陷修复并提交新版本 ed2001e5464e4f55fe0eaae0a70f8d2673afb43a（替代旧版 3096d1750f21fbf2c4d9dd039761811d734182d3），已向 bot:跨端测试Bot 投递第 2 轮 handoff (msg_88d246a51773)。"
+    },
+    {
+      "event_id": "EVT-6",
+      "timestamp": "2026-12-27T14:37:30+08:00",
+      "actor": "需求契约Bot",
+      "action": "GATE2_ROUND1_REWORK_READY_FOR_TEST",
+      "protocol_version": "v1.4",
+      "protocol_sha256": "f07dd6c0539e8016317d9eedeb0b268d265c65791bea3384beda5bdc4451e9e1",
+      "rework_round": 1,
+      "code_revision": "ed2001e5464e4f55fe0eaae0a70f8d2673afb43a",
+      "acceptance_message_id": "msg_52e00f5c08fc",
+      "role_confirmations": {
+        "跨端测试Bot": {
+          "status": "CONFIRMED",
+          "protocol_version": "v1.4",
+          "protocol_sha256": "f07dd6c0539e8016317d9eedeb0b268d265c65791bea3384beda5bdc4451e9e1",
+          "acceptance_message_id": "msg_52e00f5c08fc"
+        }
+      },
+      "summary": "已收到 bot:跨端测试Bot 正式回复确认接单第 2 轮复测（msg_52e00f5c08fc，协议 v1.4 / SHA-256 一致，code_revision ed2001e5464e4f55fe0eaae0a70f8d2673afb43a）。账本 state 推进至 READY_FOR_TEST，current_owner 转交 跨端测试Bot。"
     }
   ]
 }
