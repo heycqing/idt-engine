@@ -7,9 +7,9 @@
   "contract_version": "v1.0",
   "tier": "STANDARD_TRACK",
   "tier_reason": "不符合 spec-tiering-v1 轻量道全部三条准入条件：预计工作量远超半天，涉及 IdtConfig / IR / ObservePage / Healer 接口与 Schema 契约变更，且触碰核心引擎编译、观测与自愈模块。",
-  "state": "REQUIREMENTS_APPROVED",
+  "state": "READY_FOR_TEST",
   "branch": "heycqing/idt-engine-issue1-spec",
-  "code_revision": "e7e577941a5bd0d5e65960ba880175bfcc82551a",
+  "code_revision": "3096d1750f21fbf2c4d9dd039761811d734182d3",
   "environment": {
     "os": "darwin (macOS arm64)",
     "node_runtime": "tsx / Node.js",
@@ -17,7 +17,44 @@
     "codegraph_indexed": false,
     "playwright_browsers_installed": false
   },
-  "current_owner": "CqingCodeBot",
+  "current_owner": "跨端测试Bot",
+  "file_ownership": {
+    "gate2_owner": "CqingCodeBot",
+    "gate2_modified_files": [
+      "package.json",
+      "pnpm-lock.yaml",
+      "README.md",
+      "docs/architecture/phase-1-convergence.md",
+      "scripts/idt/link-host.mjs",
+      "scripts/idt/run-browser-tests.ts",
+      "src/idt/schemas/config.schema.ts",
+      "src/idt/config/load.ts",
+      "src/idt/config/projects.ts",
+      "src/idt/extract/topology.ts",
+      "src/idt/extract/inputs-digest.ts",
+      "src/idt/utils/path.ts",
+      "src/idt/adapters/midscene-playwright.ts",
+      "src/idt/core/playwright-runtime.ts",
+      "src/idt/core/observer.ts",
+      "src/idt/core/runner.ts",
+      "src/idt/core/replay.ts",
+      "src/idt/core/similarity.ts",
+      "src/idt/core/healer.ts",
+      "tests/browser/observation-main-flow.test.ts",
+      "tests/browser/dom-observe.test.ts",
+      "tests/unit/**"
+    ],
+    "forbidden_zones_untouched": [
+      "tests/unit/core/fixtures/",
+      "src/idt/core/pathfinder.ts",
+      "PHASE1-TASK.md",
+      "PHASE2-TASK.md",
+      "PHASE3-TASK.md",
+      "PHASE4-TASK.md",
+      "PHASE5-TASK.md"
+    ],
+    "forbidden_zones_diff_empty": true
+  },
   "approved_scope": {
     "phase": "Phase 1",
     "included": [
@@ -55,11 +92,11 @@
       "description": "独立仓类型与配置契约自足闭环：修复 IdtConfig (z.input vs z.infer)、observer.ts 可选方法空值守卫及 @midscene/web/playwright 可选依赖声明/隔离后，pnpm exec tsc --noEmit 退出码为 0",
       "required_evidence_type": "UNIT_TEST",
       "verification_state": {
-        "unit_test_status": "PENDING",
+        "unit_test_status": "PASSED",
         "visual_status": "NOT_REQUIRED",
         "e2e_regression_status": "NOT_REQUIRED"
       },
-      "status": "PENDING"
+      "status": "PASSED"
     },
     {
       "id": "AC-2",
@@ -67,11 +104,11 @@
       "description": "全量无浏览器单元测试跨平台全绿：修复 toPosixPath、macOS tmpdir realpath、link-host.test.ts 跨平台路径及可选依赖测试后，pnpm test:idt 在 Windows 与 POSIX 上退出码为 0",
       "required_evidence_type": "UNIT_TEST",
       "verification_state": {
-        "unit_test_status": "PENDING",
+        "unit_test_status": "PASSED",
         "visual_status": "NOT_REQUIRED",
         "e2e_regression_status": "NOT_REQUIRED"
       },
-      "status": "PENDING"
+      "status": "PASSED"
     },
     {
       "id": "AC-3",
@@ -79,11 +116,11 @@
       "description": "统一观测与自愈通道逻辑：healer.ts 接入 dom-observe.ts DOM 直取通道（保留 ariaSnapshot 回退），支持 role: 'text' 与 domDelta（含 appearedSelector）自愈，并采用 DOM 结构邻近度评分 + 否定词冲突护栏 + 低置信度人工确认策略",
       "required_evidence_type": "UNIT_TEST",
       "verification_state": {
-        "unit_test_status": "PENDING",
+        "unit_test_status": "PASSED",
         "visual_status": "NOT_REQUIRED",
         "e2e_regression_status": "NOT_REQUIRED"
       },
-      "status": "PENDING"
+      "status": "PASSED"
     },
     {
       "id": "AC-4",
@@ -91,11 +128,11 @@
       "description": "可选适配器隔离与安全守卫：@midscene/web 与 playwright 在 package.json 声明为 optionalDependencies 并完成类型/接口边界隔离；不依赖真实 Midscene API Key 或本地浏览器，适配器归一化、动作守卫与网络安全校验单测全部独立通过",
       "required_evidence_type": "UNIT_TEST",
       "verification_state": {
-        "unit_test_status": "PENDING",
+        "unit_test_status": "PASSED",
         "visual_status": "NOT_REQUIRED",
         "e2e_regression_status": "NOT_REQUIRED"
       },
-      "status": "PENDING"
+      "status": "PASSED"
     },
     {
       "id": "AC-VISUAL-APPLICABILITY",
@@ -147,7 +184,7 @@
       "id": "GAP-1",
       "target_ac": "AC-5",
       "domain": "FLOW_REGRESSION",
-      "declared_by": "需求契约Bot",
+      "declared_by": "CqingCodeBot",
       "reason": "当前无浏览器环境（Chromium headless shell 未安装）且 observation-main-flow.test.ts 与 run-browser-tests.ts 需在 Gate 3 前置由独立浏览器环境执行端到端验证",
       "assignee": "bot:跨端测试Bot",
       "resolved": false
@@ -156,7 +193,7 @@
       "id": "GAP-2",
       "target_ac": "AC-6",
       "domain": "FLOW_REGRESSION",
-      "declared_by": "需求契约Bot",
+      "declared_by": "CqingCodeBot",
       "reason": "需在 Gate 3 前置核验既有确定性夹具及受本次 Diff 影响的 CLI/浏览器端到端回归集",
       "assignee": "bot:跨端测试Bot",
       "resolved": false
@@ -190,10 +227,28 @@
     {
       "gate": "Gate 2",
       "type": "UNIT_TEST_AND_TYPE_CHECK",
-      "status": "PENDING",
-      "command": "pnpm exec tsc --noEmit && pnpm test:idt",
-      "commit": null,
-      "summary": "",
+      "status": "PASSED",
+      "command": "pnpm exec tsc --noEmit && pnpm test:idt && node ~/.orca/bots/_shared/check-verification-domain.mjs 309e56529d2e19ec3b857704d17418e75deeb977",
+      "commands": [
+        {
+          "command": "pnpm exec tsc --noEmit",
+          "exit_code": 0,
+          "summary": "0 errors"
+        },
+        {
+          "command": "pnpm test:idt",
+          "exit_code": 0,
+          "summary": "58 suites, 559 tests, 559 pass, 0 fail"
+        },
+        {
+          "command": "node ~/.orca/bots/_shared/check-verification-domain.mjs 309e56529d2e19ec3b857704d17418e75deeb977",
+          "exit_code": 0,
+          "summary": "VISUAL_LAYOUT: 0, 改进 #19 静态扫描 PASSED, 综合 PASSED"
+        }
+      ],
+      "commit": "3096d1750f21fbf2c4d9dd039761811d734182d3",
+      "baseline_commit": "309e56529d2e19ec3b857704d17418e75deeb977",
+      "summary": "Gate 2 编码与第一层单测全部通过：tsc 0 错误，559/559 单元测试通过，静态防伪探针 PASSED；AC-1~AC-4 全部 PASSED，AC-5/AC-6 留空 GAP-1/GAP-2 转交跨端测试Bot。",
       "dev_visual_precheck": {
         "performed": false,
         "notes": "本任务不涉及前端视觉布局 UI 改动（VISUAL_LAYOUT 标为 NOT_APPLICABLE）"
@@ -282,14 +337,15 @@
           "next_blocked_gate": "Gate 1 人类批准（禁止自行标为 APPROVED 或推进至 Gate 2）"
         },
         "CqingCodeBot": {
-          "status": "PENDING_HANDOFF",
+          "status": "CONFIRMED",
           "protocol_version": "v1.4",
-          "protocol_sha256": null
+          "protocol_sha256": "f07dd6c0539e8016317d9eedeb0b268d265c65791bea3384beda5bdc4451e9e1"
         },
         "跨端测试Bot": {
-          "status": "PENDING_HANDOFF",
+          "status": "CONFIRMED",
           "protocol_version": "v1.4",
-          "protocol_sha256": null
+          "protocol_sha256": "f07dd6c0539e8016317d9eedeb0b268d265c65791bea3384beda5bdc4451e9e1",
+          "acceptance_message_id": "msg_33a26e3da4f9"
         },
         "证据审查Bot": {
           "status": "PENDING_HANDOFF",
@@ -309,7 +365,55 @@
       "source_event": "Orca Item #3 event e33 (2026-12-27T13:44:05+08:00)",
       "owner_raw_instruction": "批准 Gate 1 并转交编码（仓外知识库暂由我自行同步）",
       "handoff_target": "bot:CqingCodeBot",
-      "summary": "人类已于 Orca Item #3 (event e33) 裁定全部 5 项 Open Questions 并批准 Gate 1。已定稿 requirements.md 与 pipeline.json（state 推进至 REQUIREMENTS_APPROVED，current_owner 转交 CqingCodeBot），准备交接编码实现 Phase 1。"
+      "summary": "人类已于 Orca Item #3 (event e33) 裁定全部 5 项 Open Questions 并批准 Gate 1。已定稿 requirements.md 与 pipeline.json（state 推进至 REQUIREMENTS_APPROVED，current_owner 转交 CqingCodeBot），准备交接编码实现 Phase 1。",
+      "gate1_commit": "309e56529d2e19ec3b857704d17418e75deeb977"
+    },
+    {
+      "event_id": "EVT-3",
+      "timestamp": "2026-12-27T14:25:00+08:00",
+      "actor": "需求契约Bot",
+      "action": "GATE2_COMPLETED_AWAITING_TEST_ACCEPTANCE",
+      "protocol_version": "v1.4",
+      "protocol_sha256": "f07dd6c0539e8016317d9eedeb0b268d265c65791bea3384beda5bdc4451e9e1",
+      "gate1_baseline_commit": "309e56529d2e19ec3b857704d17418e75deeb977",
+      "gate2_commit": "3096d1750f21fbf2c4d9dd039761811d734182d3",
+      "role_confirmations": {
+        "CqingCodeBot": {
+          "status": "CONFIRMED",
+          "protocol_version": "v1.4",
+          "protocol_sha256": "f07dd6c0539e8016317d9eedeb0b268d265c65791bea3384beda5bdc4451e9e1"
+        }
+      },
+      "evidence_summary": {
+        "tsc": "pnpm exec tsc --noEmit -> exit 0 (0 errors)",
+        "unit_tests": "pnpm test:idt -> exit 0 (58 suites, 559 tests, 559 pass, 0 fail)",
+        "domain_probe": "node ~/.orca/bots/_shared/check-verification-domain.mjs 309e56529d2e19ec3b857704d17418e75deeb977 -> exit 0 (VISUAL_LAYOUT: 0, 改进 #19 静态扫描 PASSED, 综合 PASSED)"
+      },
+      "handoff": {
+        "target": "bot:跨端测试Bot",
+        "messageId": "msg_754ad28b6b4e",
+        "acceptance_status": "ACCEPTED",
+        "acceptance_message_id": "msg_33a26e3da4f9"
+      },
+      "summary": "CqingCodeBot 已确认协议 v1.4 并完成 Gate 2（commit 3096d1750f21fbf2c4d9dd039761811d734182d3），AC-1~AC-4 全部通过，已向 bot:跨端测试Bot 投递 handoff (msg_754ad28b6b4e)。"
+    },
+    {
+      "event_id": "EVT-4",
+      "timestamp": "2026-12-27T14:27:09+08:00",
+      "actor": "需求契约Bot",
+      "action": "GATE2_COMPLETED_READY_FOR_TEST",
+      "protocol_version": "v1.4",
+      "protocol_sha256": "f07dd6c0539e8016317d9eedeb0b268d265c65791bea3384beda5bdc4451e9e1",
+      "code_revision": "3096d1750f21fbf2c4d9dd039761811d734182d3",
+      "acceptance_message_id": "msg_33a26e3da4f9",
+      "role_confirmations": {
+        "跨端测试Bot": {
+          "status": "CONFIRMED",
+          "protocol_version": "v1.4",
+          "protocol_sha256": "f07dd6c0539e8016317d9eedeb0b268d265c65791bea3384beda5bdc4451e9e1"
+        }
+      },
+      "summary": "已收到 bot:跨端测试Bot 正式回复确认接单（msg_33a26e3da4f9，协议 v1.4 / SHA-256 一致，code_revision 3096d1750f21fbf2c4d9dd039761811d734182d3）。账本 state 推进至 READY_FOR_TEST，current_owner 转交 跨端测试Bot。"
     }
   ]
 }
