@@ -1,5 +1,16 @@
 # IDT Engine (Phase 1 收敛版)
 
+> **项目状态：归档 / 冻结（2026-12-29）**
+>
+> - **冻结原因**：2026-12-29 实盘审计表明，本仓自定义 IR 编译器体系（审计时旧基线 `e7e5779` 约 20,189 LOC）在宿主 `trade-monorepo`（8 家券商、673 个路由）实际仅产出 76 条生成用例（覆盖率 11.3%），其中 **74/76 为零动作 10–11 行开页桩、0/76 含网络契约断言**，真实交易闭环价值全部位于手写原生 Playwright 用例 `apps/caida/tests/e2e/real-env/specs/web-trade-loop.spec.ts`。继续投入维护自定义编译器性价比过低，本仓库作为研发里程碑冻结归档，不再推进 Phase 2（不再扩展 `StateTransitionIR`、`idt:batch`、`idt:heal` 与 `observe -> promote`）。
+> - **归档前已完成的收尾收敛（`e1d4200` + `d634cae`）**：
+>   - `2026-12-27`（`e1d4200`，Issue #1）：完成独立仓基线止血（`IdtConfig = z.input`、可选依赖接口隔离、`tests/browser/` 拆分）及 `probe`↔`healer` 统一 DOM 自愈通道；
+>   - `2026-12-29`（`d634cae`，P0 安全修复）：修复 `src/idt/core/playwright-config.ts` 将 `...process.env` 写入 `webServer.env` 导致 Playwright JSON 报告（`last-report.json`）序列化宿主机环境变量的缺陷，改为仅传递 `env: { PORT: String(port) }`，并补齐回归单测；
+>   - **归档基线实测状态**：`npx tsc --noEmit` **0 错误**，`npx tsx scripts/idt/run-unit-tests.ts` **562/562 通过**（58 suites，0 失败）。
+> - **仍留存的已知限制（因已归档，不再继续投入修复）**：`src/idt/extract/vue-sfc.ts:232-239` 非贪婪正则在嵌套 `<template>` 处截断；`src/idt/core/dom-delta.ts:39-52` 将不可见节点计入 `beforeCss` 导致 Vue `v-show` 盲区；`src/idt/core/route-pattern.ts` 仅剥离 `^`/`$` 可绕过同页守卫校验；且 IR 本身无法表达多步交易挂撤单闭环。
+> - **活跃继承项目**：本仓高价值的安全护栏与防假绿灯纪律已抽离为独立零依赖工具包 **`D:\mine-prop\过去的知识图谱\playwright-guardrails\`**（`src/safety-guard.mjs` + `src/playwright-lint.mjs` / `bin/pw-lint.mjs`，Node >= 20 原生 ESM，16/16 契约单测通过 + 真实 Chromium 实测通过）。
+> - **宿主过渡提示**：`trade-monorepo/script/idt-select/run.js` 当前仍读取 `idt:sync` 产出的 `.idt/topology.json`，在该脚本解耦迁移至 CodeGraph / Playwright 标签映射前，请勿直接移除宿主子模块指针。
+
 本项目为 IDT（Intent-Driven Deterministic Testing）引擎实现，将意图编译为确定性 State Transition IR 与 Playwright `.spec.ts`。单测（`tests/unit/`）不访问网络、也不启动浏览器；CI（`.github/workflows/ci.yml`）只跑类型检查（`pnpm exec tsc --noEmit`）和单测（`pnpm test:idt`），不装浏览器、不调模型。需要真实 Chromium 环境的回归用例位于 `tests/browser/`，通过独立命令 `pnpm test:browser` 执行。
 
 系统契约与仓内设计文档请参考：[requirements.md](docs/plan/idt-engine-issue-1/requirements.md) 与 [phase-1-convergence.md](docs/architecture/phase-1-convergence.md)（仓外知识库目录由人工另行同步）。
