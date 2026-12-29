@@ -20,6 +20,12 @@ export type VueLink = {
   text?: string;
 };
 
+export type VueClickCall = {
+  handler: string;
+  firstArg: string;
+  text?: string;
+};
+
 export type ElementRole =
   /** 伪 role：没有 ARIA role 但带静态文本的可点元素，用 getByText 定位 */
   | 'text'
@@ -47,6 +53,7 @@ export type VueTemplateScan = {
   i18nKeys: string[];
   links: VueLink[];
   clicks: Map<string, string | undefined>;
+  clickCalls: VueClickCall[];
   elements: PageElement[];
 };
 
@@ -57,6 +64,7 @@ type Frame = {
   texts: string[];
   target?: string;
   handler?: string;
+  handlerArg?: string;
   attrs: Attr[];
   role?: ElementRole;
   interpolated?: boolean;
@@ -139,6 +147,7 @@ export function scanVueTemplate(
   const i18nKeys = collectI18nKeys(source);
   const links: VueLink[] = [];
   const clicks = new Map<string, string | undefined>();
+  const clickCalls: VueClickCall[] = [];
   const elements: PageElement[] = [];
   const stack: Frame[] = [];
   const deferredContainers = new Set(
@@ -172,7 +181,7 @@ export function scanVueTemplate(
       const name = close[1].toLowerCase();
       while (stack.length > 0) {
         const frame = stack.pop()!;
-        finishFrame(frame, links, clicks, elements);
+        finishFrame(frame, links, clicks, clickCalls, elements);
         if (frame.name === name) break;
       }
       continue;
@@ -190,15 +199,15 @@ export function scanVueTemplate(
       || stack.some((frame) => frame.dataScoped);
     const frame = classifyTag(open.name, open.attrs, deferred, dataScoped);
     if (open.selfClosing) {
-      finishFrame(frame, links, clicks, elements);
+      finishFrame(frame, links, clicks, clickCalls, elements);
     } else {
       stack.push(frame);
     }
   }
 
-  while (stack.length > 0) finishFrame(stack.pop()!, links, clicks, elements);
+  while (stack.length > 0) finishFrame(stack.pop()!, links, clicks, clickCalls, elements);
 
-  return { texts, i18nKeys, links, clicks, elements: dedupeElements(elements) };
+  return { texts, i18nKeys, links, clicks, clickCalls, elements: dedupeElements(elements) };
 }
 
 export function listVueFiles(projectRoot: string, globs: string[]): string[] {
@@ -523,6 +532,8 @@ function classifyTag(
   if (handler) {
     frame.kind = 'click';
     frame.handler = handler;
+    const firstArg = clickFirstStringArg(click.value);
+    if (firstArg) frame.handlerArg = firstArg;
   } else if (inline) {
     frame.kind = 'link';
     frame.target = inline;
@@ -534,6 +545,7 @@ function finishFrame(
   frame: Frame,
   links: VueLink[],
   clicks: Map<string, string | undefined>,
+  clickCalls: VueClickCall[],
   elements?: PageElement[],
 ): void {
   const text = frame.texts.join(' ').trim();
@@ -541,8 +553,17 @@ function finishFrame(
   if (frame.kind === 'link' && frame.target) {
     links.push({ targetRoute: frame.target, text: triggerText });
   }
-  if (frame.kind === 'click' && frame.handler && !clicks.has(frame.handler)) {
-    clicks.set(frame.handler, triggerText);
+  if (frame.kind === 'click' && frame.handler) {
+    if (!clicks.has(frame.handler)) {
+      clicks.set(frame.handler, triggerText);
+    }
+    if (frame.handlerArg) {
+      clickCalls.push({
+        handler: frame.handler,
+        firstArg: frame.handlerArg,
+        text: triggerText,
+      });
+    }
   }
   if (elements) {
     const element = elementOf(frame);
@@ -603,6 +624,12 @@ function clickHandlerName(expr: string): string | null {
   if (!match) return null;
   if (match[1] === '$router' || match[1] === 'router') return null;
   return match[1];
+}
+
+function clickFirstStringArg(expr: string): string | null {
+  const trimmed = expr.trim();
+  const match = /^[A-Za-z_$][\w$]*\s*\(\s*(['"])([^'"\\]+)\1(?:\s*,|\s*\))/.exec(trimmed);
+  return match ? match[2] : null;
 }
 
 function inlineRoute(expr: string): string | null {

@@ -35,7 +35,13 @@ import { extractVueRouterMappings } from './vue-router.js';
 import {
   collectComponentElements,
   collectComponentTransitions,
+  collectFileTransitions,
+  discoverProjectNavHelpers,
 } from './component-nav.js';
+import {
+  createImportResolver,
+  type ImportResolverOptions,
+} from './module-resolver.js';
 import { computeInputsDigest } from './inputs-digest.js';
 
 function isFunctionNode(node: Node): boolean {
@@ -80,7 +86,10 @@ function getJsxStaticText(element: Node): string | undefined {
   return joined.length > 0 ? joined : undefined;
 }
 
-function extractTargetRoute(node: Node): string | null {
+function extractTargetRoute(
+  node: Node,
+  routePathByName?: ReadonlyMap<string, string>,
+): string | null {
   if (Node.isStringLiteral(node)) {
     return node.getLiteralValue();
   }
@@ -97,16 +106,25 @@ function extractTargetRoute(node: Node): string | null {
   if (Node.isJsxExpression(node)) {
     const expr = node.getExpression();
     if (expr) {
-      return extractTargetRoute(expr);
+      return extractTargetRoute(expr, routePathByName);
     }
   }
   if (Node.isObjectLiteralExpression(node)) {
     const pathProp = node.getProperty('path');
-    if (!pathProp || !Node.isPropertyAssignment(pathProp)) return null;
-    const init = pathProp.getInitializer();
-    if (!init) return null;
-    if (Node.isStringLiteral(init) || Node.isNoSubstitutionTemplateLiteral(init)) {
-      return init.getLiteralValue();
+    if (pathProp && Node.isPropertyAssignment(pathProp)) {
+      const init = pathProp.getInitializer();
+      if (init && (Node.isStringLiteral(init) || Node.isNoSubstitutionTemplateLiteral(init))) {
+        return init.getLiteralValue();
+      }
+    }
+    if (routePathByName && routePathByName.size > 0) {
+      const nameProp = node.getProperty('name');
+      if (nameProp && Node.isPropertyAssignment(nameProp)) {
+        const init = nameProp.getInitializer();
+        if (init && (Node.isStringLiteral(init) || Node.isNoSubstitutionTemplateLiteral(init))) {
+          return routePathByName.get(init.getLiteralValue()) ?? null;
+        }
+      }
     }
     return null;
   }
@@ -139,6 +157,8 @@ function loadVuePages(
     absPath: string;
     relPosix: string;
     vue: VueTemplateScan;
+    vueScript: string;
+    vueTemplate: string;
   }> = [];
   for (const relPosix of listVueFiles(projectRoot, globs)) {
     const absPath = path.resolve(projectRoot, ...relPosix.split('/'));
@@ -153,7 +173,14 @@ function loadVuePages(
     } catch {
       sf = project.createSourceFile(virtualPath, 'export {}\n', { overwrite: true });
     }
-    pages.push({ sf, absPath, relPosix, vue: scan });
+    pages.push({
+      sf,
+      absPath,
+      relPosix,
+      vue: scan,
+      vueScript: sfc.script,
+      vueTemplate: sfc.template,
+    });
   }
   return pages;
 }
@@ -172,6 +199,12 @@ export interface ExtractTopologyOptions {
    * 0 表示关闭，退回只扫页面文件自身的旧行为。
    */
   componentNavDepth?: number;
+  /** 显式路径别名覆盖（会与 config.aliases 合并）。 */
+  aliases?: Record<string, string>;
+  /** 显式指定 monorepo 根目录（会覆盖 config.workspaceRoot）。 */
+  workspaceRoot?: string;
+  /** 外置产物目录；指定后不向 projectRoot/.idt 写入，支持零侵入外置抽取。 */
+  outputDir?: string;
 }
 
 export function extractProjectTopology(
@@ -206,6 +239,8 @@ export function extractProjectTopology(
     absPath: string;
     relPosix: string;
     vue: VueTemplateScan | null;
+    vueScript?: string;
+    vueTemplate?: string;
   }> = [];
   for (const sf of project.getSourceFiles()) {
     const absPath = sf.getFilePath();
@@ -217,7 +252,19 @@ export function extractProjectTopology(
   }
   fileItems.push(...vuePages);
   fileItems.sort((a, b) => a.relPosix.localeCompare(b.relPosix));
-  const routerMappings = extractVueRouterMappings(projectRoot, config.routerGlobs);
+
+  const resolverOptions: ImportResolverOptions = {
+    aliases: { ...(config.aliases ?? {}), ...(options.aliases ?? {}) },
+    workspaceRoot: options.workspaceRoot ?? config.workspaceRoot,
+  };
+  const importResolver = createImportResolver(projectRoot, resolverOptions);
+  const routerMappings = extractVueRouterMappings(projectRoot, config.routerGlobs, resolverOptions);
+  const projectNavHelpers = discoverProjectNavHelpers(projectRoot, importResolver);
+  const componentNavOptions = {
+    resolver: importResolver,
+    routePathByName: routerMappings.routePathByName,
+    navHelpers: projectNavHelpers,
+  };
   // 有路由配置、所有 record 都解析出了组件、且一个都没落空，才算完整。
   const routerFullyResolved =
     config.routerGlobs.length > 0 &&
@@ -484,7 +531,7 @@ export function extractProjectTopology(
 
       const args = call.getArguments();
       if (args.length === 0) continue;
-      const targetRoute = extractTargetRoute(args[0]);
+      const targetRoute = extractTargetRoute(args[0], routerMappings.routePathByName);
       if (!targetRoute) continue;
 
       // Determine trigger type and enclosing function
@@ -606,6 +653,16 @@ export function extractProjectTopology(
           codeSlice: createCodeSlice(null),
         });
       }
+      // 页面自身的薄封装导航函数（如 openPage('site') / aiJumpPage('income')）与具名路由跳转
+      const alreadyOwn = new Set(transitions.map((t) => t.targetRoute));
+      for (const extra of collectFileTransitions(item.vueScript ?? '', item.vueTemplate ?? '', {
+        routePathByName: routerMappings.routePathByName,
+        navHelpers: projectNavHelpers,
+      })) {
+        if (alreadyOwn.has(extra.targetRoute)) continue;
+        alreadyOwn.add(extra.targetRoute);
+        transitions.push(extra);
+      }
     }
 
     // 页面的跳转大多写在子组件里。顺 import 往下收集，已有的目标不重复加。
@@ -616,6 +673,7 @@ export function extractProjectTopology(
         item.absPath,
         allPageFiles,
         componentNavDepth,
+        componentNavOptions,
       )) {
         if (already.has(extra.targetRoute)) continue;
         already.add(extra.targetRoute);
@@ -771,6 +829,7 @@ export function extractProjectTopology(
                 allPageFiles,
                 componentNavDepth,
                 config.deferredContainers ?? DEFAULT_DEFERRED_CONTAINERS,
+                componentNavOptions,
               )
             : [],
         ),
@@ -828,7 +887,9 @@ export function extractProjectTopology(
   SemanticIndexSchema.parse(semanticIndex);
 
   // Write files atomically using .tmp files
-  const idtDir = path.resolve(projectRoot, '.idt');
+  const idtDir = options.outputDir
+    ? path.resolve(options.outputDir)
+    : path.resolve(projectRoot, '.idt');
   fs.mkdirSync(idtDir, { recursive: true });
 
   const topoPath = path.join(idtDir, 'topology.json');

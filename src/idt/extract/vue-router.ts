@@ -1,11 +1,17 @@
-import fs from 'node:fs';
 import path from 'node:path';
 import { Node, Project, SyntaxKind, type Expression, type SourceFile } from 'ts-morph';
 import { toPosixPath } from '../utils/path.js';
+import {
+  createImportResolver,
+  type ImportResolver,
+  type ImportResolverOptions,
+} from './module-resolver.js';
 
 export interface VueRouterMappingResult {
   routesByComponent: Map<string, string[]>;
   preferredComponentByRoute: Map<string, string>;
+  /** 具名路由映射：route.name -> 规范化后的 route.path（如 'income' -> '/income'）。 */
+  routePathByName: Map<string, string>;
   routeRecordCount: number;
   mappedRouteCount: number;
   unresolvedComponents: string[];
@@ -18,15 +24,18 @@ export interface VueRouterMappingResult {
 export function extractVueRouterMappings(
   projectRoot: string,
   routerGlobs: string[],
+  resolverOptions?: ImportResolverOptions,
 ): VueRouterMappingResult {
   const result: VueRouterMappingResult = {
     routesByComponent: new Map(),
     preferredComponentByRoute: new Map(),
+    routePathByName: new Map(),
     routeRecordCount: 0,
     mappedRouteCount: 0,
     unresolvedComponents: [],
   };
   if (routerGlobs.length === 0) return result;
+  const resolver = createImportResolver(projectRoot, resolverOptions);
 
   const modeSightings: Array<{ mode: 'hash' | 'history'; where: string }> = [];
 
@@ -60,16 +69,20 @@ export function extractVueRouterMappings(
 
       const componentPath = resolveComponentExpression(
         project,
-        projectRoot,
+        resolver,
         sourceFile,
         component,
         new Set(),
       );
+      const routePath = fullRoutePath(object, ownPath);
+      const routeName = readStringProperty(object, 'name');
+      if (routeName && !result.routePathByName.has(routeName)) {
+        result.routePathByName.set(routeName, routePath);
+      }
       if (!componentPath) {
         unresolved.add(component.getText());
         continue;
       }
-      const routePath = fullRoutePath(object, ownPath);
       addRoute(result.routesByComponent, componentPath, routePath);
       if (!result.preferredComponentByRoute.has(routePath)) {
         result.preferredComponentByRoute.set(routePath, componentPath);
@@ -190,7 +203,7 @@ function readPropertyExpression(object: Node, name: string): Expression | null {
 
 function resolveComponentExpression(
   project: Project,
-  projectRoot: string,
+  resolver: ImportResolver,
   sourceFile: SourceFile,
   expression: Expression,
   seen: Set<string>,
@@ -204,15 +217,15 @@ function resolveComponentExpression(
     const declaration = sourceFile.getVariableDeclaration(name);
     const initializer = declaration?.getInitializer();
     if (initializer) {
-      return resolveComponentExpression(project, projectRoot, sourceFile, initializer, seen);
+      return resolveComponentExpression(project, resolver, sourceFile, initializer, seen);
     }
 
-    const imported = resolveImportedBinding(project, projectRoot, sourceFile, name);
+    const imported = resolveImportedBinding(project, resolver, sourceFile, name);
     if (!imported) return null;
     if (imported.expression) {
       return resolveComponentExpression(
         project,
-        projectRoot,
+        resolver,
         imported.sourceFile,
         imported.expression,
         seen,
@@ -222,12 +235,12 @@ function resolveComponentExpression(
   }
 
   const importPath = findDynamicImport(expression);
-  return importPath ? resolveComponentPath(projectRoot, sourceFile.getFilePath(), importPath) : null;
+  return importPath ? resolver.resolve(importPath, sourceFile.getFilePath()) : null;
 }
 
 function resolveImportedBinding(
   project: Project,
-  projectRoot: string,
+  resolver: ImportResolver,
   sourceFile: SourceFile,
   localName: string,
 ): { sourceFile: SourceFile; expression: Expression | null; filePath: string } | null {
@@ -238,10 +251,9 @@ function resolveImportedBinding(
     );
     if (defaultImport?.getText() !== localName && !namedImport) continue;
 
-    const filePath = resolveComponentPath(
-      projectRoot,
-      sourceFile.getFilePath(),
+    const filePath = resolver.resolve(
       declaration.getModuleSpecifierValue(),
+      sourceFile.getFilePath(),
     );
     if (!filePath) return null;
     const importedSource = project.getSourceFile(filePath);
@@ -270,38 +282,6 @@ function findDynamicImport(node: Node): string | null {
     }
   }
   return null;
-}
-
-function resolveComponentPath(projectRoot: string, sourceFilePath: string, importPath: string): string | null {
-  const base = importPath.startsWith('@/')
-    ? path.resolve(findNearestSrc(projectRoot, sourceFilePath), importPath.slice(2))
-    : importPath.startsWith('.')
-      ? path.resolve(path.dirname(sourceFilePath), importPath)
-      : null;
-  if (!base) return null;
-
-  const candidates = [
-    base,
-    `${base}.vue`,
-    `${base}.js`,
-    `${base}.ts`,
-    path.join(base, 'index.vue'),
-    path.join(base, 'index.js'),
-    path.join(base, 'index.ts'),
-  ];
-  return candidates.find((candidate) => fs.existsSync(candidate) && fs.statSync(candidate).isFile()) ?? null;
-}
-
-function findNearestSrc(projectRoot: string, sourceFilePath: string): string {
-  const root = path.resolve(projectRoot);
-  let current = path.dirname(path.resolve(sourceFilePath));
-  while (current.startsWith(root)) {
-    if (path.basename(current).toLowerCase() === 'src') return current;
-    const parent = path.dirname(current);
-    if (parent === current) break;
-    current = parent;
-  }
-  return path.join(root, 'src');
 }
 
 function addRoute(routesByComponent: Map<string, string[]>, componentPath: string, routePath: string): void {
