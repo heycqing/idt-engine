@@ -63,6 +63,20 @@ describe('project playwright config', () => {
     assert.match(source, /env: *\{[^}]*PORT: *String\(port\)/);
   });
 
+  it('never spreads process.env into webServer.env', () => {
+    // Playwright 的 webServerPlugin 启动子进程时会自动合并 process.env，
+    // 而 JSON reporter 会原样序列化 config.webServer；若在配置中展开
+    // process.env 会把宿主密钥明文写入 JSON 报告。
+    const source = renderProjectPlaywrightConfig(project());
+    assert.doesNotMatch(source, /\.\.\.process\.env/);
+    const webServerBlock = source.match(/webServer:\s*\{[\s\S]*?\n\s*\},/);
+    assert.ok(webServerBlock, 'expected webServer block');
+    const envBlock = webServerBlock[0].match(/env:\s*\{[^}]*\}/);
+    assert.ok(envBlock, 'expected webServer.env block');
+    assert.doesNotMatch(envBlock[0], /process\.env/);
+    assert.match(envBlock[0], /^env:\s*\{\s*PORT:\s*String\(port\)\s*\}$/);
+  });
+
   it('omits webServer when the project declares no dev command', () => {
     const source = renderProjectPlaywrightConfig(project({ devCommand: undefined }));
     assert.equal(source.includes('webServer'), false);

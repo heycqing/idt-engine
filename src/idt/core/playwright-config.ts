@@ -24,7 +24,9 @@ export function renderProjectPlaywrightConfig(project: IdtProject): string {
     cwd: '..',
     // 只写期待端口不够：vue-cli 之类发现端口忙会自己加一，
     // 配置等 8080、服务器起在 8081，必然超时。PORT 是通用约定。
-    env: { ...process.env, PORT: String(port) },
+    // Playwright 启动子进程时会自动合并宿主环境变量，这里只传 PORT，
+    // 避免把宿主密钥明文序列化进 JSON 测试报告。
+    env: { PORT: String(port) },
     url: baseURL,
     reuseExistingServer: !process.env.CI,
     // 老的 webpack 应用冷编译可能要好几分钟。等不起时用 IDT_BASE_URL
